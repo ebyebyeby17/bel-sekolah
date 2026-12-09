@@ -27,7 +27,7 @@ class SettingsWindow:
         self.app = app
         root = app.root
         self.win = tk.Toplevel(root)
-        self.win.title("Pengaturan — Bel Sekolah Otomatis")
+        self.win.title("Pengaturan: Bel Sekolah Otomatis")
         sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
         w, h = min(1280, sw - 40), min(860, sh - 60)
         self.win.geometry(f"{w}x{h}+{(sw - w) // 2}+{max(0, (sh - h) // 2 - 10)}")

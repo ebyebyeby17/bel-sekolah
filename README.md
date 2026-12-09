@@ -7,14 +7,14 @@ dan menyimpan semua data di komputer sendiri (tetap jalan tanpa internet).
 
 ## A. Cara memakai (untuk pengguna awam)
 
-### Cara 1 — Pakai file .exe (disarankan untuk komputer sekolah)
+### Cara 1: Pakai file .exe (disarankan untuk komputer sekolah)
 1. Di komputer mana saja yang punya Python (lihat Cara 2 langkah 1), klik dua kali **`build_exe.bat`**.
    Tunggu sampai muncul tulisan *Selesai*.
 2. Salin seluruh folder **`dist\BelSekolah`** ke komputer bel, misalnya ke `C:\BelSekolah`.
    *(Jangan taruh di `C:\Program Files`, supaya data bisa disimpan di folder yang sama.)*
-3. Klik dua kali **`BelSekolah.exe`**. Selesai — komputer bel **tidak perlu** Python.
+3. Klik dua kali **`BelSekolah.exe`**. Selesai, komputer bel **tidak perlu** Python.
 
-### Cara 2 — Jalankan langsung dari kode
+### Cara 2: Jalankan langsung dari kode
 1. Pasang Python 3.10 atau lebih baru dari <https://www.python.org/downloads/windows/>.
    Saat memasang, **centang "Add python.exe to PATH"**. (Tkinter sudah ikut terpasang.)
 2. Klik dua kali **`jalankan.bat`**.
@@ -37,13 +37,14 @@ Klik dua kali **`reset_pin.bat`** di folder aplikasi. PIN terhapus, jadwal tetap
 |---|---|
 | Ketuk **≡** atau `Ctrl+Shift+S` | Buka pengaturan (minta PIN bila aktif) |
 | `F11` | Keluar/masuk layar penuh (minta PIN bila aktif) |
+| `Tab` lalu `Enter` | Pilih dan tekan tombol di layar jam (menu, ganti terang/gelap, hentikan bel) |
 | **■ HENTIKAN BEL** (muncul saat bel berbunyi) | Hentikan bel darurat (tanpa PIN) |
 
 ---
 
 ## B. Arsitektur & pilihan teknologi
 
-**Python 3 + Tkinter + SQLite + Windows API (ctypes).** Semuanya bawaan Python — tidak ada pustaka
+**Python 3 + Tkinter + SQLite + Windows API (ctypes).** Semuanya bawaan Python, tidak ada pustaka
 wajib yang perlu diunduh.
 
 | Kebutuhan | Solusi | Alasan |
@@ -55,7 +56,7 @@ wajib yang perlu diunduh.
 | Auto-start, shutdown, wake | Registry `Run`, `shutdown.exe`, `SetSuspendState`, `schtasks` | Fitur resmi Windows. |
 | Distribusi | PyInstaller → `BelSekolah.exe` | Komputer bel tidak perlu Python. |
 
-Alternatif yang juga baik: **C# .NET (WinForms/WPF)** — sedikit lebih "native", tetapi butuh Visual Studio
+Alternatif yang juga baik: **C# .NET (WinForms/WPF)**: sedikit lebih "native", tetapi butuh Visual Studio
 untuk dikembangkan. Python dipilih agar mudah dibaca, diubah, dan dikembangkan bertahap.
 
 ```
@@ -96,7 +97,11 @@ BelSekolah/
 │  ├─ security.py          Hash PIN (PBKDF2)
 │  ├─ main_app.py          Merakit semua bagian
 │  └─ ui/
-│     ├─ main_screen.py    Layar penuh: logo, tanggal, jam, status bel
+│     ├─ main_screen.py    Layar penuh: mengumpulkan data, mouse & keyboard
+│     ├─ layout.py         Komposisi layar (grid 1500x1080, diskalakan proporsional)
+│     ├─ graphics.py       Bentuk halus, ikon, kartu flip + animasinya
+│     ├─ render.py         Penggambar ke kanvas Tk dan ke gambar (pratinjau)
+│     ├─ fonts.py          Memuat huruf Barlow
 │     ├─ settings.py       Jendela pengaturan (tab)
 │     ├─ tab_schedule.py   ① Jadwal & Event
 │     ├─ tab_audio.py      ② Audio
@@ -106,8 +111,11 @@ BelSekolah/
 │     ├─ tab_history.py    ⑥ Riwayat & Diagnostik
 │     ├─ dialogs.py        Formulir profil, bel, tugas daya
 │     ├─ widgets.py        Input jam/tanggal/hari, papan PIN, hitung mundur
-│     └─ theme.py          Tema warna & nama hari/bulan
+│     └─ theme.py          Palet terang/gelap + cek kontras WCAG
 ├─ assets/sounds/          Suara bel contoh (disalin ke data/ saat pertama jalan)
+├─ assets/fonts/           Huruf Barlow (lisensi OFL, lihat OFL.txt)
+├─ assets/logo_default.png Logo bawaan SMP Negeri 8 Jakarta
+├─ tools/preview.py        Membuat gambar pratinjau layar jam tanpa Windows
 ├─ data/                   DIBUAT OTOMATIS: database, audio, logo, log
 ├─ tests/test_scheduler.py Tes otomatis logika jadwal
 ├─ docs/AUTO-ON.md         Panduan menyalakan PC otomatis
@@ -164,21 +172,34 @@ Opsi *Cegah PC & monitor tidur* (aktif bawaan) memakai `SetThreadExecutionState`
 sleep sendiri selama jam sekolah.
 
 ## G. Mode putar bel
-- **1x** — sekali putar penuh.
-- **Ulang N kali** — diputar N kali dengan jeda (detik) yang bisa diatur.
-- **Ulang M menit** — diulang terus dengan jeda, berhenti tepat saat M menit tercapai.
+- **1x**: sekali putar penuh.
+- **Ulang N kali**: diputar N kali dengan jeda (detik) yang bisa diatur.
+- **Ulang M menit**: diulang terus dengan jeda, berhenti tepat saat M menit tercapai.
 
 Bel baru selalu menggantikan bel yang sedang berbunyi. Saat bel mulai, volume Windows dinaikkan ke
 batas minimal dan mute dimatikan, lalu dikembalikan setelah selesai (bisa diatur).
 
 ---
 
+## G2. Desain layar jam
+
+- **Gaya:** kartu jam flip (angka di kartu dengan garis engsel), dibaca jelas dari ujung ruangan.
+- **Warna:** "Indigo" diambil dari logo sekolah. Merah hanya muncul saat bel berbunyi.
+  Ada 5 warna identitas (Indigo, Hijau, Biru, Marun, Netral), masing-masing versi terang & gelap.
+  Semua pasangan teks lolos kontras WCAG AA (diuji di `tests/test_theme.py`).
+- **Mode:** Terang, Gelap, atau Ikuti Windows. Tombol matahari/bulan di pojok kanan atas.
+- **Huruf:** Barlow, grotesk bergaya rambu yang angkanya tegas dari jauh. Dibundel sehingga sama di semua PC.
+- **Proporsional:** semua ukuran dihitung dari grid 1500x1080, jadi rapi di 1920x1080, 1366x768, maupun 1024x768.
+- **Animasi:** kartu terlipat saat angka berganti (0,4 detik). Mati otomatis bila "Show animations"
+  di Windows dimatikan, atau lewat tab Tampilan.
+
 ## H. Untuk pengembang
 
 ```bat
 python -m unittest discover -s tests -v   :: atau klik tes.bat
 ```
-Pustaka opsional: `pip install pillow` (logo JPG & skala logo lebih halus).
+Wajib untuk menjalankan dari kode: `pip install pillow` (sudah ikut di dalam .exe).
+Pratinjau layar jam: `python tools/preview.py` (hasil di folder `preview/`).
 
 **Tahap pengembangan berikutnya (saran):**
 1. Bel manual cepat di layar utama (tombol "Bunyikan sekarang").

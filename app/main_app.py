@@ -9,6 +9,7 @@ from . import config, security, winsys
 from .audio import BellPlayer
 from .db import Database, seed_defaults
 from .scheduler import SchedulerEngine
+from .ui import fonts
 from .ui.main_screen import MainScreen
 from .ui.settings import SettingsWindow, setup_style
 from .ui.widgets import CountdownDialog, ask_pin, error
@@ -25,6 +26,7 @@ def setup_logging():
 class BellApp:
     def __init__(self):
         winsys.enable_dpi_awareness()
+        fonts.register_private_fonts()
         self.db = Database()
         seed_defaults(self.db)
         self.ui_queue = queue.Queue()
@@ -67,7 +69,6 @@ class BellApp:
         self.root.attributes("-fullscreen", self._fullscreen)
         kiosk = bool(s.get("kiosk_mode")) and self._fullscreen
         self.root.attributes("-topmost", kiosk and self.settings_win is None)
-        self.root.config(cursor="" if not kiosk else "arrow")
         winsys.keep_awake(bool(s.get("keep_awake")))
         self._kiosk = kiosk
         if kiosk:
@@ -81,6 +82,11 @@ class BellApp:
             self.root.attributes("-topmost", True)
             self.root.lift()
         self.root.after(5000, self._reassert_topmost)
+
+    def toggle_theme(self):
+        current = self.screen.mode
+        self.db.set("theme_mode", "dark" if current == "light" else "light")
+        self.screen.apply_settings()
 
     def toggle_fullscreen(self):
         self._fullscreen = not self._fullscreen
@@ -122,6 +128,7 @@ class BellApp:
         self.settings_win = None
         self.apply_window_settings()
         self.screen.apply_settings()
+        self.screen.canvas.focus_set()
 
     # ------------------------------------------------------------ keluar
     def _on_close_request(self):
@@ -190,6 +197,5 @@ class BellApp:
             log.error("Pemutar audio mati, dijalankan ulang")
             self.player = BellPlayer(self.db)
             self.engine.player = self.player
-            self.screen.stop_btn.configure(command=self.player.stop)
             self.player.start()
         self.root.after(10_000, self._watchdog)

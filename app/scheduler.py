@@ -246,6 +246,11 @@ class SchedulerEngine(threading.Thread):
                     return o
         return None
 
+    def has_bells(self):
+        self._reload_if_needed()
+        with self._lock:
+            return any(b.get("enabled") for bells in self._bells.values() for b in bells)
+
     def active_profile(self, now):
         self._reload_if_needed()
         with self._lock:

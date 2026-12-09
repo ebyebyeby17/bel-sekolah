@@ -26,7 +26,7 @@ class PowerTab(ttk.Frame):
         super().__init__(master, padding=8)
         self.app, self.db = app, app.db
 
-        off = ttk.LabelFrame(self, text=" Auto-OFF — matikan / restart / sleep terjadwal ", padding=6)
+        off = ttk.LabelFrame(self, text=" Auto-OFF: matikan, restart, atau sleep terjadwal ", padding=6)
         off.pack(fill="both", expand=True)
         self.tree = make_tree(off, ("aksi", "jam", "hari", "cd", "aktif"),
                               ("Aksi", "Jam", "Hari", "Hitung mundur", "Aktif"), (200, 70, 160, 110, 60), height=5)
@@ -37,7 +37,7 @@ class PowerTab(ttk.Frame):
                           ("Uji hitung mundur (tanpa mematikan)", self.simulate)):
             ttk.Button(bar, text=text, command=cmd).pack(side="left", padx=(0, 4))
 
-        on = ttk.LabelFrame(self, text=" Auto-ON — menyalakan / membangunkan PC ", padding=6)
+        on = ttk.LabelFrame(self, text=" Auto-ON: menyalakan atau membangunkan PC ", padding=6)
         on.pack(fill="both", expand=True, pady=(8, 0))
         ttk.Label(on, text=AUTO_ON_TEXT, wraplength=1000, justify="left").pack(anchor="w")
         row = ttk.Frame(on)

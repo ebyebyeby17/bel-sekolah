@@ -1,231 +1,194 @@
-"""Layar utama full-screen: jam besar, tanggal, logo, status bel."""
+"""Layar utama: mengumpulkan keadaan aplikasi, menyusun tampilan (layout.py), lalu menggambar
+ke kanvas (render.py). Juga menangani mouse & keyboard untuk tombol di layar."""
 import datetime as dt
-import math
 import os
+import time
 import tkinter as tk
 
 from .. import config, volume
-from .theme import MONO_FAMILY, UI_FAMILY, format_date, pick_family, theme
+from . import layout
+from .graphics import FlipCards
+from .render import TkRenderer
+from .theme import format_date, palette, resolve_mode
 
-try:  # Pillow opsional: jika terpasang, logo JPG/PNG diskalakan halus
-    from PIL import Image, ImageTk
-except Exception:  # noqa: BLE001
-    Image = ImageTk = None
+DEFAULT_LOGO = os.path.join(config.RESOURCE_DIR, "assets", "logo_default.png")
+
+
+def logo_path(settings):
+    v = settings.get("logo_file") or ""
+    if v == "none":
+        return None
+    if v and v != "default" and os.path.exists(config.LOGO_PATH):
+        return config.LOGO_PATH
+    return DEFAULT_LOGO if os.path.exists(DEFAULT_LOGO) else None
+
+
+def _windows_animations_on():
+    """Hormati pengaturan Windows 'Show animations' (setara prefers-reduced-motion)."""
+    if not config.IS_WINDOWS:
+        return True
+    try:
+        import ctypes
+        val = ctypes.c_int(1)
+        ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(val), 0)  # SPI_GETCLIENTAREAANIMATION
+        return bool(val.value)
+    except Exception:  # noqa: BLE001
+        return True
 
 
 class MainScreen:
     def __init__(self, root, app):
         self.root = root
         self.app = app
-        self.ui = pick_family(root, UI_FAMILY)
-        self.mono = pick_family(root, MONO_FAMILY)
-        self._logo_img = None
-        self._phase = 0.0
-        self._vol_text = ""
-        self._build()
+        self.canvas = tk.Canvas(root, highlightthickness=0, bd=0)
+        self.canvas.pack(fill="both", expand=True)
+        self.renderer = TkRenderer(self.canvas)
+        self.flip = FlipCards()
+        self.controls = {}
+        self.focus = None
+        self.hover = None
+        self.phase = 0.0
+        self._vol = (None, None)
+        self._vol_at = 0.0
+        self._err = (None, 0.0)
+        self._after = None
+        c = self.canvas
+        c.bind("<Configure>", lambda e: self.redraw())
+        c.bind("<Motion>", self._on_motion)
+        c.bind("<Leave>", lambda e: self._set_hover(None))
+        c.bind("<Button-1>", self._on_click)
+        for seq in ("<Tab>", "<Shift-Tab>", "<ISO_Left_Tab>"):
+            c.bind(seq, self._on_tab)
+        c.bind("<Return>", self._on_activate)
+        c.bind("<space>", self._on_activate)
+        c.bind("<Escape>", lambda e: self._set_focus(None))
         self.apply_settings()
-        self._tick_clock()
-        self._tick_status()
-        self._tick_volume()
+        self.canvas.focus_set()
+        self._tick()
 
-    # ------------------------------------------------------------ bangun tampilan
-    def _build(self):
-        r = self.root
-        self.frame = tk.Frame(r)
-        self.frame.pack(fill="both", expand=True)
-
-        self.top = tk.Frame(self.frame)
-        self.top.pack(fill="x", padx=24, pady=(14, 0))
-        self.menu_btn = tk.Label(self.top, text="≡", cursor="hand2", padx=14)
-        self.menu_btn.pack(side="left")
-        self.menu_btn.bind("<Button-1>", lambda e: self.app.open_settings())
-        self.profile_lbl = tk.Label(self.top, padx=14, pady=4)
-        self.profile_lbl.pack(side="left", padx=(10, 0))
-        self.volume_lbl = tk.Label(self.top, padx=14, pady=4)
-        self.volume_lbl.pack(side="right")
-
-        self.center = tk.Frame(self.frame)
-        self.center.pack(expand=True)
-        self.logo_lbl = tk.Label(self.center)
-        self.logo_lbl.pack()
-        self.name_lbl = tk.Label(self.center)
-        self.name_lbl.pack()
-        self.sub_lbl = tk.Label(self.center)
-        self.sub_lbl.pack(pady=(0, 10))
-        self.date_lbl = tk.Label(self.center)
-        self.date_lbl.pack()
-        self.clock_lbl = tk.Label(self.center)
-        self.clock_lbl.pack()
-
-        self.panel = tk.Frame(self.center, padx=30, pady=14)
-        self.panel.pack(pady=(10, 0), fill="x")
-        self.status_lbl = tk.Label(self.panel)
-        self.status_lbl.pack()
-        row = tk.Frame(self.panel)
-        row.pack()
-        self.bars = tk.Canvas(row, width=120, height=50, highlightthickness=0)
-        self.bars.pack(side="left", padx=(0, 12))
-        self.bell_lbl = tk.Label(row)
-        self.bell_lbl.pack(side="left")
-        self.detail_lbl = tk.Label(self.panel)
-        self.detail_lbl.pack()
-        self.stop_btn = tk.Button(self.panel, text="■  HENTIKAN BEL", relief="flat", cursor="hand2",
-                                  command=self.app.player.stop, padx=24, pady=8)
-
-        self.footer = tk.Label(self.frame, anchor="w")
-        self.footer.pack(fill="x", side="bottom", padx=24, pady=(0, 10))
-
-        self.bg_widgets = [r, self.frame, self.top, self.center, self.logo_lbl, self.name_lbl,
-                           self.sub_lbl, self.date_lbl, self.clock_lbl, self.menu_btn, self.footer]
-        self.panel_widgets = [self.panel, row, self.status_lbl, self.bell_lbl, self.detail_lbl, self.bars]
-
+    # ------------------------------------------------------------ pengaturan
     def apply_settings(self):
-        s = self.app.db.get_settings()
-        self.s = s
-        t = self.t = theme(s.get("theme"))
-        sh = self.root.winfo_screenheight()
-        px = lambda f: -max(10, int(sh * f))  # ukuran negatif = piksel
-        scale = float(s.get("clock_scale") or 1.0)
+        self.s = self.app.db.get_settings()
+        self.mode = resolve_mode(self.s.get("theme_mode", "light"))
+        self.pal = palette(self.s.get("color_preset"), self.mode)
+        self.flip.anim = bool(self.s.get("animations", True)) and _windows_animations_on()
+        self.flip.reset()
+        self.logo = logo_path(self.s)
+        self.logo_mtime = os.path.getmtime(self.logo) if self.logo else 0
+        self.renderer.clear()
+        self.redraw()
 
-        for w in self.bg_widgets:
-            w.configure(bg=t["bg"])
-        for w in self.panel_widgets:
-            w.configure(bg=t["panel"])
-        self.menu_btn.configure(fg=t["fg"], font=(self.ui, px(0.05), "bold"))
-        self.profile_lbl.configure(bg=t["panel"], fg=t["accent"], font=(self.ui, px(0.022), "bold"))
-        self.volume_lbl.configure(bg=t["panel"], font=(self.ui, px(0.022), "bold"))
-        self.name_lbl.configure(text=s.get("school_name", ""), fg=t["fg"], font=(self.ui, px(0.045), "bold"))
-        self.sub_lbl.configure(text=s.get("school_subtitle", ""), fg=t["muted"], font=(self.ui, px(0.024)))
-        self.date_lbl.configure(fg=t["fg"], font=(self.ui, px(0.042)))
-        self.clock_lbl.configure(fg=t["fg"], font=(self.mono, px(0.20 * scale), "bold"))
-        self.status_lbl.configure(fg=t["muted"], font=(self.ui, px(0.02), "bold"))
-        self.bell_lbl.configure(fg=t["accent"], font=(self.ui, px(0.05), "bold"))
-        self.detail_lbl.configure(fg=t["fg"], font=(self.ui, px(0.026)))
-        self.stop_btn.configure(bg=t["alert"], fg="#FFFFFF", activebackground=t["alert"],
-                                font=(self.ui, px(0.024), "bold"))
-        self.footer.configure(fg=t["muted"], font=(self.ui, px(0.016)))
-        self.bars.configure(width=int(sh * 0.11), height=int(sh * 0.055))
-        self._load_logo(int(sh * 0.16))
-
-    def _load_logo(self, target_h):
-        path = config.LOGO_PATH if self.s.get("logo_file") else ""
-        self._logo_img = None
-        if path and os.path.exists(path):
-            try:
-                if Image:
-                    im = Image.open(path)
-                    ratio = target_h / im.height
-                    im = im.resize((max(1, int(im.width * ratio)), target_h), Image.LANCZOS)
-                    self._logo_img = ImageTk.PhotoImage(im)
-                else:
-                    img = tk.PhotoImage(file=path)
-                    f = max(1, math.ceil(img.height() / target_h))
-                    self._logo_img = img.subsample(f, f) if f > 1 else img
-            except Exception:
-                self._logo_img = None
-        self.logo_lbl.pack_forget()
-        if self._logo_img:
-            self.logo_lbl.configure(image=self._logo_img, text="")
-            self.logo_lbl.pack(before=self.name_lbl, pady=(0, 6))
-        else:
-            self.logo_lbl.configure(image="")
-
-    # ------------------------------------------------------------ pembaruan berkala
-    def _tick_clock(self):
-        now = dt.datetime.now()
-        fmt = "%H:%M:%S" if self.s.get("show_seconds", True) else "%H:%M"
-        self.clock_lbl.configure(text=now.strftime(fmt))
-        self.date_lbl.configure(text=format_date(now, self.s.get("date_format", "long")))
-        # jadwalkan tepat setelah pergantian detik berikutnya agar jam tidak "melompat"
-        self.root.after(1000 - now.microsecond // 1000 + 5, self._tick_clock)
-
-    def _tick_status(self):
-        delay = 1000
-        try:
-            delay = self._update_status()
-        except Exception:
-            pass
-        self.root.after(delay, self._tick_status)
-
-    def _update_status(self):
-        t = self.t
-        now = dt.datetime.now()
-        eng = self.app.engine
+    # ------------------------------------------------------------ keadaan
+    def _state(self, now):
+        s, eng = self.s, self.app.engine
+        if time.monotonic() - self._vol_at > 5:
+            self._vol = volume.get_status()
+            self._vol_at = time.monotonic()
         prof = eng.active_profile(now)
-        if prof is None:
-            self.profile_lbl.configure(text="⚠ Tidak ada jadwal aktif", fg=t["alert"])
-        elif prof["kind"] == "event":
-            self.profile_lbl.configure(text=f"● Event: {prof['name']}", fg=t["accent"])
-        else:
-            self.profile_lbl.configure(text=f"● {prof['name']}", fg=t["ok"])
-
-        st = self.app.player.state
-        if st:
-            self.status_lbl.configure(text="TES BUNYI" if st.get("source") == "tes" else "SEDANG BERBUNYI",
-                                      fg=t["alert"])
-            self.bell_lbl.configure(text=st.get("title", ""))
-            parts = [st.get("mode", "")]
-            if st.get("total"):
-                parts.append(f"putaran {st.get('iteration', 1)}/{st['total']}")
-            if st.get("deadline"):
-                import time
-                left = max(0, int(st["deadline"] - time.monotonic()))
-                parts.append(f"sisa {left // 60:02d}:{left % 60:02d}")
-            elif not st.get("total"):
-                parts.append(f"putaran ke-{st.get('iteration', 1)}")
-            self.detail_lbl.configure(text="  ·  ".join(p for p in parts if p))
-            if not self.stop_btn.winfo_ismapped():
-                self.stop_btn.pack(pady=(10, 0))
-            self._draw_bars(active=True)
-            return 120
-        if self.stop_btn.winfo_ismapped():
-            self.stop_btn.pack_forget()
+        st = dict(now=now, school_name=s.get("school_name", ""), subtitle=s.get("school_subtitle", ""),
+                  logo=self.logo, logo_mtime=self.logo_mtime,
+                  date_text=format_date(now, s.get("date_format", "long")),
+                  show_seconds=s.get("show_seconds", True),
+                  profile_kind=prof["kind"] if prof else None, profile_name=prof["name"] if prof else None,
+                  volume=self._vol, guard=s.get("volume_guard"), vol_min=int(s.get("volume_min", 80)),
+                  focus=self.focus, hover=self.hover, phase=self.phase, motion=self.flip.anim,
+                  version=f"{config.APP_NAME} v{config.VERSION}")
+        ps = self.app.player.state
+        if ps:
+            rem = max(0, ps["deadline"] - time.monotonic()) if ps.get("deadline") else None
+            st["playing"] = dict(ps, remaining=rem)
         nxt = eng.next_occurrence(now)
         if nxt:
-            secs = int((nxt.when - now).total_seconds())
-            h, rem = divmod(secs, 3600)
-            m, s = divmod(rem, 60)
-            left = f"{h} jam {m:02d} menit" if h else f"{m:02d}:{s:02d}"
-            day = "" if nxt.when.date() == now.date() else \
-                ("besok " if nxt.when.date() == now.date() + dt.timedelta(days=1) else nxt.when.strftime("%d/%m "))
-            self.status_lbl.configure(text="BEL BERIKUTNYA", fg=t["muted"])
-            self.bell_lbl.configure(text=f"{nxt.bell['name']}")
-            self.detail_lbl.configure(text=f"{day}pukul {nxt.when:%H:%M}  ·  {left} lagi  ·  {nxt.profile['name']}")
-        else:
-            self.status_lbl.configure(text="STANDBY", fg=t["muted"])
-            self.bell_lbl.configure(text="Tidak ada bel terjadwal")
-            self.detail_lbl.configure(text="Atur jadwal lewat tombol ≡")
-        self._draw_bars(active=False)
-        self.footer.configure(text=f"Ketuk ≡ untuk pengaturan   ·   {config.APP_NAME} v{config.VERSION}"
-                                   f"   ·   data tersimpan di komputer ini")
-        return 1000
+            st["next"] = dict(name=nxt.bell["name"], when=nxt.when, profile=nxt.profile["name"])
+        st["has_bells"] = eng.has_bells()
+        st["error_text"] = self._recent_error()
+        return st
 
-    def _draw_bars(self, active):
-        c = self.bars
-        c.delete("all")
-        w, h = int(c["width"]), int(c["height"])
-        n, gap = 6, 5
-        bw = (w - gap * (n - 1)) / n
-        self._phase += 0.6
-        for i in range(n):
-            if active:
-                lvl = 0.25 + 0.75 * abs(math.sin(self._phase + i * 0.9))
-                color = self.t["accent"]
-            else:
-                lvl = 0.15
-                color = self.t["muted"]
-            x0 = i * (bw + gap)
-            c.create_rectangle(x0, h * (1 - lvl), x0 + bw, h, fill=color, width=0)
+    def _recent_error(self):
+        text, at = self._err
+        if time.monotonic() - at < 5:
+            return text
+        text = None
+        for h in self.app.db.list_history(5):
+            if h["status"] == "gagal":
+                try:
+                    age = dt.datetime.now() - dt.datetime.strptime(h["ts"], "%Y-%m-%d %H:%M:%S")
+                except ValueError:
+                    continue
+                if age < dt.timedelta(minutes=15):
+                    text = f"Bel \"{h['bell_name']}\" pukul {h['ts'][11:16]} gagal: {h['detail']}. Cek tab Audio."
+                break
+        self._err = (text, time.monotonic())
+        return text
 
-    def _tick_volume(self):
-        level, muted = volume.get_status()
-        t = self.t
-        if level is None:
-            self.volume_lbl.configure(text="♪ Audio: -", fg=t["muted"])
-        elif muted:
-            self.volume_lbl.configure(text="♪ MUTE", fg=t["alert"])
+    # ------------------------------------------------------------ gambar
+    def redraw(self):
+        W, H = self.canvas.winfo_width(), self.canvas.winfo_height()
+        if W < 50 or H < 50:
+            return False
+        ops, self.controls, animating = layout.build(self._state(dt.datetime.now()), W, H, self.pal, self.flip)
+        self.renderer.draw(ops, self.pal["bg"])
+        if self.focus and self.focus not in self.controls:
+            self.focus = None
+        return animating
+
+    def _tick(self):
+        animating = False
+        try:
+            animating = self.redraw()
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception("Gagal menggambar layar")
+        if animating:
+            self.phase += 0.35
+            delay = 33
         else:
-            low = level < int(self.s.get("volume_min", 80)) and self.s.get("volume_guard")
-            self.volume_lbl.configure(text=f"♪ Volume {level}%" + (" (dinaikkan saat bel)" if low else ""),
-                                      fg=t["fg"])
-        self.root.after(5000, self._tick_volume)
+            delay = 1000 - dt.datetime.now().microsecond // 1000 + 5
+        self._after = self.root.after(delay, self._tick)
+
+    # ------------------------------------------------------------ input
+    def _hit(self, x, y):
+        for name, (x0, y0, x1, y1) in self.controls.items():
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                return name
+        return None
+
+    def _set_hover(self, name):
+        if name != self.hover:
+            self.hover = name
+            self.canvas.configure(cursor="hand2" if name else "")
+            self.redraw()
+
+    def _set_focus(self, name):
+        self.focus = name
+        self.redraw()
+
+    def _on_motion(self, e):
+        self._set_hover(self._hit(e.x, e.y))
+
+    def _on_click(self, e):
+        self.canvas.focus_set()
+        name = self._hit(e.x, e.y)
+        if name:
+            self.activate(name)
+
+    def _on_tab(self, e):
+        order = [n for n in ("menu", "stop", "theme") if n in self.controls]
+        if order:
+            back = e.keysym == "ISO_Left_Tab" or (e.state & 0x1)
+            i = order.index(self.focus) if self.focus in order else (0 if back else -1)
+            self._set_focus(order[(i + (-1 if back else 1)) % len(order)])
+        return "break"
+
+    def _on_activate(self, e):
+        if self.focus:
+            self.activate(self.focus)
+        return "break"
+
+    def activate(self, name):
+        if name == "menu":
+            self.app.open_settings()
+        elif name == "theme":
+            self.app.toggle_theme()
+        elif name == "stop":
+            self.app.player.stop()

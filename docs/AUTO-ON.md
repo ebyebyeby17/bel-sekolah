@@ -53,7 +53,7 @@ Catatan: setelah menyala, Windows login otomatis (atur `netplwiz` → hilangkan 
 ## C. Menyala saat listrik masuk
 BIOS → **Restore on AC Power Loss / AC Back / After Power Failure** = **Power On**.
 Pasang timer listrik pada stopkontak PC: listrik dihidupkan jam 06:25 → PC menyala sendiri.
-Jangan biarkan timer *memutus* listrik saat PC masih menyala — gunakan Auto-OFF lebih dulu.
+Jangan biarkan timer *memutus* listrik saat PC masih menyala. Gunakan Auto-OFF lebih dulu.
 
 ## D. Wake-on-LAN
 1. BIOS: aktifkan **Wake on LAN / Power On by PCI-E**.

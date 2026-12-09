@@ -1,4 +1,4 @@
-# Tidak ada pustaka WAJIB. Semua memakai bawaan Python 3.10+ dan Windows.
-# Opsional:
-pillow        # logo JPG + skala logo halus
-pyinstaller   # membuat BelSekolah.exe (dipakai build_exe.bat)
+# Wajib (sudah ikut di dalam BelSekolah.exe):
+pillow
+# Untuk membuat .exe (dipakai build_exe.bat / GitHub Actions):
+pyinstaller

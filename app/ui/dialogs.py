@@ -109,11 +109,11 @@ class ProfileDialog(FormDialog):
 
 
 class BellDialog(FormDialog):
-    MODES = (("once", "1x — putar sekali"), ("count", "Ulang sejumlah putaran"),
+    MODES = (("once", "1x (putar sekali)"), ("count", "Ulang sejumlah putaran"),
              ("duration", "Ulang selama sekian menit"))
 
     def __init__(self, parent, app, profile, bell=None):
-        super().__init__(parent, f"{'Ubah' if bell else 'Tambah'} Bel — {profile['name']}")
+        super().__init__(parent, f"{'Ubah' if bell else 'Tambah'} Bel: {profile['name']}")
         self.app, self.db, self.profile, self.b = app, app.db, profile, bell or {}
         b = self.b
         default_days = "1111111" if profile["kind"] == "event" else "1111100"

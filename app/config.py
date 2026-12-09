@@ -4,7 +4,7 @@ import sys
 
 APP_NAME = "Bel Sekolah Otomatis"
 APP_ID = "BelSekolahOtomatis"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 IS_WINDOWS = sys.platform.startswith("win")
 
 
@@ -48,13 +48,14 @@ os.makedirs(SOUNDS_DIR, exist_ok=True)
 
 DEFAULT_SETTINGS = {
     # Tampilan
-    "school_name": "NAMA SEKOLAH ANDA",
-    "school_subtitle": "Alamat / slogan sekolah",
-    "logo_file": "",
-    "theme": "Biru Malam",
+    "school_name": "SMP Negeri 8 Jakarta",
+    "school_subtitle": "",
+    "logo_file": "",              # "" = logo bawaan, "custom" = data/logo.png, "none" = tanpa logo
+    "theme_mode": "light",        # light | dark | system
+    "color_preset": "Indigo",
+    "animations": True,           # animasi kartu flip & indikator suara
     "date_format": "long",        # long = "Rabu, 9 Desember 2026", short = "Rab, 09/12/2026"
     "show_seconds": True,
-    "clock_scale": 1.0,
     # Perilaku layar & sistem
     "fullscreen": True,
     "kiosk_mode": True,           # selalu di atas jendela lain

@@ -58,7 +58,7 @@ class SystemTab(ttk.Frame):
         ttk.Button(g4, text="Hapus PIN", command=self.clear_pin).pack(side="left")
         self._pin_text()
 
-        ttk.Button(self, text="💾  Simpan pengaturan sistem", command=self.save).pack(anchor="e", pady=(12, 0))
+        ttk.Button(self, text="Simpan pengaturan sistem", command=self.save).pack(anchor="e", pady=(12, 0))
 
     def _pin_text(self):
         on = bool(self.db.get("pin_hash"))

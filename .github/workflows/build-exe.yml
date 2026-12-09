@@ -36,11 +36,14 @@ jobs:
         continue-on-error: true
         timeout-minutes: 6
         run: |
+          New-Item -ItemType Directory shots -Force | Out-Null
           Copy-Item dist\BelSekolah uji -Recurse
-          Start-Process -FilePath uji\BelSekolah.exe -ArgumentList "--screenshot", "$pwd\shots" -Wait
+          $p = Start-Process -FilePath "uji\BelSekolah.exe" -ArgumentList @("--screenshot", "$pwd\shots") -PassThru
+          if (-not $p.WaitForExit(240000)) { "timeout" | Out-File shots\status.txt; $p.Kill() }
+          else { "exit code: $($p.ExitCode)" | Out-File shots\status.txt }
+          Copy-Item uji\data\app.log shots\app.log -ErrorAction SilentlyContinue
           Get-ChildItem shots
-          Get-Content uji\data\app.log -Tail 40
-          Compress-Archive -Path shots\* -DestinationPath Tangkapan-Layar.zip
+          Compress-Archive -Path shots\* -DestinationPath Tangkapan-Layar.zip -Force
 
       - name: Kemas jadi ZIP
         shell: pwsh

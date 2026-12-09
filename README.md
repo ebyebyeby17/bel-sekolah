@@ -102,15 +102,11 @@ BelSekolah/
 │     ├─ graphics.py       Bentuk halus, ikon, kartu flip + animasinya
 │     ├─ render.py         Penggambar ke kanvas Tk dan ke gambar (pratinjau)
 │     ├─ fonts.py          Memuat huruf Barlow
-│     ├─ settings.py       Jendela pengaturan (tab)
-│     ├─ tab_schedule.py   ① Jadwal & Event
-│     ├─ tab_audio.py      ② Audio
-│     ├─ tab_power.py      ③ Auto ON/OFF
-│     ├─ tab_system.py     ④ Sistem & Keamanan
-│     ├─ tab_display.py    ⑤ Tampilan
-│     ├─ tab_history.py    ⑥ Riwayat & Diagnostik
-│     ├─ dialogs.py        Formulir profil, bel, tugas daya
-│     ├─ widgets.py        Input jam/tanggal/hari, papan PIN, hitung mundur
+│     ├─ settings.py       Jendela pengaturan: menu samping + halaman
+│     ├─ pages.py          Isi 7 halaman pengaturan
+│     ├─ forms.py          Formulir bel, event, Auto-OFF, pratinjau jadwal
+│     ├─ kit.py            Komponen modern: sakelar, segmen, pemilih jam/tanggal, chip hari, dll.
+│     ├─ widgets.py        Papan PIN dan hitung mundur Auto-OFF
 │     └─ theme.py          Palet terang/gelap + cek kontras WCAG
 ├─ assets/sounds/          Suara bel contoh (disalin ke data/ saat pertama jalan)
 ├─ assets/fonts/           Huruf Barlow (lisensi OFL, lihat OFL.txt)
@@ -192,6 +188,16 @@ batas minimal dan mute dimatikan, lalu dikembalikan setelah selesai (bisa diatur
 - **Proporsional:** semua ukuran dihitung dari grid 1500x1080, jadi rapi di 1920x1080, 1366x768, maupun 1024x768.
 - **Animasi:** kartu terlipat saat angka berganti (0,4 detik). Mati otomatis bila "Show animations"
   di Windows dimatikan, atau lewat tab Tampilan.
+
+## G3. Jendela pengaturan
+
+- Menu di samping kiri (Jadwal & Event, Audio, Auto ON/OFF, Sistem & Keamanan, Tampilan, Riwayat, Keluar).
+- Pengaturan langsung tersimpan begitu diubah, ditandai "Tersimpan". Formulir data baru memakai Simpan/Batal.
+- Jam diisi dengan mengetik, roda mouse, tombol panah keyboard, atau panel pilih jam lalu menit.
+- Tanggal dipilih dari kalender. Hari dipilih dengan chip Sen sampai Min.
+- Mengikuti mode terang/gelap layar jam. Semua bisa dipakai dengan keyboard (Tab, Enter, Spasi, panah).
+- Setiap build di GitHub menjalankan aplikasi di Windows, memotret semua halaman, dan menguji fungsi
+  (tambah bel, event, Auto-OFF, sakelar, nama sekolah). Hasilnya: `Tangkapan-Layar.zip` di Releases.
 
 ## H. Untuk pengembang
 

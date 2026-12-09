@@ -35,6 +35,8 @@ def main():
         app.run()
     except Exception:
         logging.critical("Kesalahan fatal:\n%s", traceback.format_exc())
+        if "--screenshot" in sys.argv:
+            raise
         try:
             import tkinter as tk
             from tkinter import messagebox

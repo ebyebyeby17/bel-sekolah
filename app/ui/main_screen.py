@@ -58,7 +58,10 @@ class MainScreen:
         c.bind("<Leave>", lambda e: self._set_hover(None))
         c.bind("<Button-1>", self._on_click)
         for seq in ("<Tab>", "<Shift-Tab>", "<ISO_Left_Tab>"):
-            c.bind(seq, self._on_tab)
+            try:
+                c.bind(seq, self._on_tab)
+            except tk.TclError:  # ISO_Left_Tab hanya ada di Linux
+                pass
         c.bind("<Return>", self._on_activate)
         c.bind("<space>", self._on_activate)
         c.bind("<Escape>", lambda e: self._set_focus(None))

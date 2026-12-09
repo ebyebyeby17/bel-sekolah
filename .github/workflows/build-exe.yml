@@ -43,6 +43,7 @@ jobs:
           else { "exit code: $($p.ExitCode)" | Out-File shots\status.txt }
           Copy-Item uji\data\app.log shots\app.log -ErrorAction SilentlyContinue
           Get-ChildItem shots
+          Get-Content shots\uji_fungsi.txt -ErrorAction SilentlyContinue
           Compress-Archive -Path shots\* -DestinationPath Tangkapan-Layar.zip -Force
 
       - name: Kemas jadi ZIP

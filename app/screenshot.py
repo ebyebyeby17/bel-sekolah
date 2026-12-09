@@ -160,5 +160,63 @@ def run(app, out_dir):
         (500, lambda: sw().close()),
         (300, app.toggle_theme),
     ]
+    # ---------------------------------------------------------- uji fungsi (bukan hanya tampilan)
+    results = []
+
+    def check(name, ok):
+        results.append(f"{'LULUS' if ok else 'GAGAL'}  {name}")
+        log.info("UJI FUNGSI %s: %s", name, "LULUS" if ok else "GAGAL")
+
+    def click(text):
+        b = [b for b in find(dialog(), kit.Button) if b.text == text][0]
+        b.command()
+
+    def fill_bell():
+        find(dialog(), kit.TextField)[0].set("Uji Otomatis")
+        find(dialog(), kit.TimeField)[0].set("11:11")
+
+    def fill_event():
+        find(dialog(), kit.TextField)[0].set("Event Uji")
+        dfs = find(dialog(), kit.DateField)
+        dfs[0].set("2026-12-14")
+        dfs[1].set("2026-12-16")
+
+    def toggle_setting():
+        sw().show("system")
+        before = app.db.get("volume_restore")
+        # urutan sakelar: autostart, fullscreen, kiosk, keep_awake, volume_guard, volume_restore
+        find(sw().win, kit.Switch)[5].toggle()
+        check("sakelar pengaturan langsung tersimpan", bool(app.db.get("volume_restore")) != bool(before))
+
+    def rename_school():
+        sw().show("display")  # sw() bisa berganti objek setelah simpan; ambil ulang
+        tf = find(sw().win, kit.TextField)[0]
+        tf.set("Nama Uji")
+        tf._commit()
+        check("nama sekolah tersimpan", app.db.get("school_name") == "Nama Uji")
+        app.db.set("school_name", "SMP Negeri 8 Jakarta")
+
+    steps += [
+        (500, app.open_settings),
+        (500, lambda: sw().show("schedule")),
+        (500, blocking(lambda: forms.bell_dialog(sw().win, app, app.db.get_profile(sw().sched_sel)), [
+            (1000, fill_bell), (300, lambda: click("Simpan"))])),
+        (300, lambda: check("tambah bel lewat formulir",
+                            any(b["name"] == "Uji Otomatis" and b["time"] == "11:11" for b in app.db.list_bells()))),
+        (300, lambda: check("bel baru masuk jadwal hari ini",
+                            any(o.bell["name"] == "Uji Otomatis" for o in
+                                app.engine.occurrences_for(__import__("datetime").date(2026, 12, 9))))),
+        (500, blocking(lambda: forms.profile_dialog(sw().win, app.db, "event"), [
+            (1000, fill_event), (300, lambda: click("Simpan"))])),
+        (300, lambda: check("tambah event lewat formulir",
+                            any(p["name"] == "Event Uji" and p["start_date"] == "2026-12-14"
+                                for p in app.db.list_profiles()))),
+        (500, blocking(lambda: forms.power_dialog(sw().win, app.db), [(1000, lambda: click("Simpan"))])),
+        (300, lambda: check("tambah jadwal Auto-OFF", len(app.db.list_power_tasks()) == 1)),
+        (500, toggle_setting),
+        (500, rename_school),
+        (300, lambda: sw().close()),
+        (300, lambda: open(os.path.join(out_dir, "uji_fungsi.txt"), "w").write("\n".join(results) + "\n")),
+    ]
     chain(steps, done=lambda: app.quit_app(confirmed=True))
     root.after(300_000, lambda: app.quit_app(confirmed=True))  # pengaman

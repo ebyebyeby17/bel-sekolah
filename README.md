@@ -1,0 +1,196 @@
+# Bel Sekolah Otomatis (Windows)
+
+Aplikasi bel sekolah layar penuh yang ringan, berjalan otomatis saat Windows menyala,
+dan menyimpan semua data di komputer sendiri (tetap jalan tanpa internet).
+
+---
+
+## A. Cara memakai (untuk pengguna awam)
+
+### Cara 1 — Pakai file .exe (disarankan untuk komputer sekolah)
+1. Di komputer mana saja yang punya Python (lihat Cara 2 langkah 1), klik dua kali **`build_exe.bat`**.
+   Tunggu sampai muncul tulisan *Selesai*.
+2. Salin seluruh folder **`dist\BelSekolah`** ke komputer bel, misalnya ke `C:\BelSekolah`.
+   *(Jangan taruh di `C:\Program Files`, supaya data bisa disimpan di folder yang sama.)*
+3. Klik dua kali **`BelSekolah.exe`**. Selesai — komputer bel **tidak perlu** Python.
+
+### Cara 2 — Jalankan langsung dari kode
+1. Pasang Python 3.10 atau lebih baru dari <https://www.python.org/downloads/windows/>.
+   Saat memasang, **centang "Add python.exe to PATH"**. (Tkinter sudah ikut terpasang.)
+2. Klik dua kali **`jalankan.bat`**.
+3. Jika ada masalah, klik **`jalankan_debug.bat`** untuk melihat pesan kesalahan.
+
+### Langkah pertama setelah aplikasi terbuka
+1. Ketuk ikon **≡** (pojok kiri atas).
+2. Tab **⑤ Tampilan** → isi nama sekolah, pilih logo, pilih tema → *Simpan & terapkan*.
+3. Tab **② Audio** → *Tambah file…* untuk memasukkan MP3/WAV bel Anda (3 suara contoh sudah tersedia).
+4. Tab **① Jadwal & Event** → ubah bel contoh di *Jadwal Reguler*, atau tambah bel baru.
+   Gunakan **▶ Tes bunyi** untuk mencoba.
+5. Tab **④ Sistem & Keamanan** → centang *Jalankan otomatis saat login Windows*, atur **PIN** → *Simpan*.
+6. Tab **③ Auto ON/OFF** → atur jam mati/sleep otomatis dan jadwal bangun (baca penjelasan di layar).
+
+### Lupa PIN
+Klik dua kali **`reset_pin.bat`** di folder aplikasi. PIN terhapus, jadwal tetap aman.
+
+### Pintasan
+| Tombol | Fungsi |
+|---|---|
+| Ketuk **≡** atau `Ctrl+Shift+S` | Buka pengaturan (minta PIN bila aktif) |
+| `F11` | Keluar/masuk layar penuh (minta PIN bila aktif) |
+| **■ HENTIKAN BEL** (muncul saat bel berbunyi) | Hentikan bel darurat (tanpa PIN) |
+
+---
+
+## B. Arsitektur & pilihan teknologi
+
+**Python 3 + Tkinter + SQLite + Windows API (ctypes).** Semuanya bawaan Python — tidak ada pustaka
+wajib yang perlu diunduh.
+
+| Kebutuhan | Solusi | Alasan |
+|---|---|---|
+| Ringan | Tkinter (bawaan) | ±30–50 MB RAM, CPU ≈0% saat diam. Electron ±200–400 MB. |
+| Putar MP3 & WAV | MCI `winmm.dll` (bawaan Windows) | Tanpa codec/pustaka tambahan. |
+| Auto-unmute & volume | Core Audio API via ctypes | Tanpa `pycaw`/`comtypes`. |
+| Penyimpanan offline | SQLite (1 file `data\belsekolah.db`) | Tahan crash (mode WAL), mudah dicadangkan. |
+| Auto-start, shutdown, wake | Registry `Run`, `shutdown.exe`, `SetSuspendState`, `schtasks` | Fitur resmi Windows. |
+| Distribusi | PyInstaller → `BelSekolah.exe` | Komputer bel tidak perlu Python. |
+
+Alternatif yang juga baik: **C# .NET (WinForms/WPF)** — sedikit lebih "native", tetapi butuh Visual Studio
+untuk dikembangkan. Python dipilih agar mudah dibaca, diubah, dan dikembangkan bertahap.
+
+```
+ ┌──────────────── Thread UI (Tkinter) ────────────────┐
+ │  MainScreen (jam, status)   SettingsWindow (7 tab)  │
+ └────────▲──────────────────────────▲─────────────────┘
+          │ baca status              │ simpan jadwal
+          │                          ▼
+ ┌────────┴────────┐  play()  ┌──────────────┐     ┌──────────────┐
+ │ SchedulerEngine │ ───────► │  BellPlayer  │ ──► │ MCI + Volume │
+ │ (thread, 1 dtk) │          │ (thread)     │     │ (Windows)    │
+ └────────┬────────┘          └──────────────┘     └──────────────┘
+          │ baca/tulis                  ▲
+          ▼                             │ ui_queue ("power")
+ ┌───────────────────┐       ┌──────────┴───────────┐
+ │ SQLite (data/)    │       │ Hitung mundur 30 dtk │
+ └───────────────────┘       │ → shutdown / sleep   │
+                             └──────────────────────┘
+```
+
+Tiga thread terpisah: tampilan yang macet **tidak** menghentikan bel, dan bel yang sedang berbunyi
+tidak membuat jam tersendat. *Watchdog* tiap 10 detik menghidupkan ulang thread yang mati.
+
+---
+
+## C. Struktur folder
+
+```
+BelSekolah/
+├─ main.py                 Titik masuk (--reset-pin tersedia)
+├─ app/
+│  ├─ config.py            Lokasi data, versi, pengaturan bawaan
+│  ├─ db.py                Skema SQLite + fungsi simpan/baca + data contoh
+│  ├─ scheduler.py         Mesin penjadwal + aturan prioritas + validasi bentrok
+│  ├─ audio.py             Pemutar bel (1x / ulang N kali / ulang M menit)
+│  ├─ volume.py            Auto-unmute & volume master Windows
+│  ├─ winsys.py            Auto-start, satu instance, shutdown, wake timer
+│  ├─ security.py          Hash PIN (PBKDF2)
+│  ├─ main_app.py          Merakit semua bagian
+│  └─ ui/
+│     ├─ main_screen.py    Layar penuh: logo, tanggal, jam, status bel
+│     ├─ settings.py       Jendela pengaturan (tab)
+│     ├─ tab_schedule.py   ① Jadwal & Event
+│     ├─ tab_audio.py      ② Audio
+│     ├─ tab_power.py      ③ Auto ON/OFF
+│     ├─ tab_system.py     ④ Sistem & Keamanan
+│     ├─ tab_display.py    ⑤ Tampilan
+│     ├─ tab_history.py    ⑥ Riwayat & Diagnostik
+│     ├─ dialogs.py        Formulir profil, bel, tugas daya
+│     ├─ widgets.py        Input jam/tanggal/hari, papan PIN, hitung mundur
+│     └─ theme.py          Tema warna & nama hari/bulan
+├─ assets/sounds/          Suara bel contoh (disalin ke data/ saat pertama jalan)
+├─ data/                   DIBUAT OTOMATIS: database, audio, logo, log
+├─ tests/test_scheduler.py Tes otomatis logika jadwal
+├─ docs/AUTO-ON.md         Panduan menyalakan PC otomatis
+└─ *.bat                   jalankan, debug, build exe, reset PIN, tes
+```
+
+**Cadangan data:** cukup salin folder `data\` (berisi database, audio, logo).
+
+---
+
+## D. Skema data (SQLite)
+
+| Tabel | Isi penting |
+|---|---|
+| `profiles` | `kind` (`regular`/`event`), `start_date`–`end_date`, `start_time`–`end_time` (opsional), `mode` (`override`/`merge`), `priority`, `enabled` |
+| `bells` | `profile_id`, `name`, `time` (HH:MM), `days` (7 karakter Sen..Min, mis. `1111100`), `audio_id`, `play_mode` (`once`/`count`/`duration`), `repeat_count`, `gap_sec`, `duration_min`, `volume` |
+| `audio` | `name` (tampilan), `filename` (di `data\sounds`) |
+| `power_tasks` | `action` (`shutdown`/`restart`/`sleep`/`hibernate`), `time`, `days`, `countdown_sec` |
+| `history` | `ts`, `fire_key` (unik), `bell_name`, `profile_name`, `play_mode`, `status`, `detail` |
+| `settings` | pasangan kunci–nilai (JSON) |
+| `meta` | `last_check` (waktu cek terakhir penjadwal), `schema_version` |
+
+## E. Aturan prioritas jadwal
+
+1. Dasarnya adalah **satu profil Reguler aktif** (bisa ada beberapa, mis. *Reguler* dan *Ujian*; pilih
+   dengan ★).
+2. **Event** berlaku otomatis bila tanggal hari ini ada di rentangnya. Event diproses dari prioritas
+   terkecil ke terbesar:
+   - **override (Ganti):** bel yang sudah ada **di dalam rentang jam event** dihapus, lalu bel event dipakai.
+     Di luar rentang jam itu, bel reguler tetap berbunyi.
+   - **merge (Tambah):** bel event ditambahkan, bel reguler tetap.
+3. Jika dua bel jatuh di **menit yang sama**, bel dari prioritas lebih tinggi yang menang.
+4. Layar utama menampilkan profil yang sedang berkuasa (mis. "● Event: Ujian Semester").
+5. Tab Jadwal otomatis memperingatkan: bentrok jam, bel tanpa audio, bel event di luar rentang jam,
+   event tumpang tindih dengan prioritas sama, dan event yang sudah lewat.
+   Tombol **Pratinjau jadwal per tanggal** menunjukkan hasil akhir untuk tanggal mana pun.
+
+## F. Logika mesin penjadwal (anti-terlewat)
+
+Setiap ±1 detik, penjadwal memeriksa **jendela waktu** `(cek_terakhir, sekarang]`, bukan "apakah
+sekarang tepat 07:00:00":
+
+| Situasi | Perilaku |
+|---|---|
+| Thread tertunda beberapa detik (lag) | Bel tetap tertangkap karena masuk jendela. |
+| PC bangun dari sleep, bel terlambat ≤ toleransi (default 60 dtk) | Bel paling baru dibunyikan. |
+| Terlambat lebih dari toleransi | Tidak dibunyikan, dicatat **terlewati** di Riwayat. |
+| Aplikasi restart / listrik padam | `last_check` disimpan ke DB tiap 15 dtk → bel yang terlewat tetap tercatat. |
+| Jam Windows dimundurkan | Jendela diatur ulang, bel tidak berbunyi dua kali. |
+| Mencegah dobel | Setiap jadwal punya kunci unik `tanggal|id_bel|jam` di tabel `history`. |
+| Dua aplikasi terbuka | Dicegah dengan *mutex* Windows (hanya satu instance). |
+
+Opsi *Cegah PC & monitor tidur* (aktif bawaan) memakai `SetThreadExecutionState` agar Windows tidak
+sleep sendiri selama jam sekolah.
+
+## G. Mode putar bel
+- **1x** — sekali putar penuh.
+- **Ulang N kali** — diputar N kali dengan jeda (detik) yang bisa diatur.
+- **Ulang M menit** — diulang terus dengan jeda, berhenti tepat saat M menit tercapai.
+
+Bel baru selalu menggantikan bel yang sedang berbunyi. Saat bel mulai, volume Windows dinaikkan ke
+batas minimal dan mute dimatikan, lalu dikembalikan setelah selesai (bisa diatur).
+
+---
+
+## H. Untuk pengembang
+
+```bat
+python -m unittest discover -s tests -v   :: atau klik tes.bat
+```
+Pustaka opsional: `pip install pillow` (logo JPG & skala logo lebih halus).
+
+**Tahap pengembangan berikutnya (saran):**
+1. Bel manual cepat di layar utama (tombol "Bunyikan sekarang").
+2. Ekspor/impor jadwal ke file JSON untuk dipindah antar-sekolah.
+3. Pengumuman suara (Text-to-Speech) sebelum bel.
+4. Sinkronisasi waktu otomatis (`w32tm /resync`) saat aplikasi mulai.
+
+## I. Pemecahan masalah
+| Gejala | Coba |
+|---|---|
+| Bel tidak berbunyi | Tab ⑥ → lihat status di Riwayat & Diagnostik; uji dengan ▶ Tes. Pastikan speaker menyala. |
+| MP3 tertentu gagal | Konversi ke WAV atau MP3 standar (44,1 kHz). |
+| Aplikasi tidak muncul saat Windows menyala | Tab ④ centang auto-start → Simpan. Atur login otomatis Windows (`netplwiz`). |
+| Jadwal bangun gagal dibuat | Jalankan aplikasi sebagai Administrator sekali, atau buat manual (docs/AUTO-ON.md). |
+| Jam di layar salah | Perbaiki jam & zona waktu Windows (Settings → Time & language). |

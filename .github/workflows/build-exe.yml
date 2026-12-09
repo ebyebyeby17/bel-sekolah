@@ -1,0 +1,52 @@
+# Membuat BelSekolah.exe otomatis di server Windows milik GitHub (gratis).
+# Hasil: file "BelSekolah-Windows.zip" di tab Actions (Artifacts) dan di Releases.
+name: Build EXE Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      # Python 3.8 versi 32-bit dipakai agar .exe jalan di Windows 7, 8, 10, dan 11 (32 & 64-bit).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+          architecture: x86
+
+      - name: Pasang alat build
+        run: python -m pip install pyinstaller==5.13.2 pillow==10.4.0
+
+      - name: Tes logika jadwal
+        run: python -m unittest discover -s tests -v
+
+      - name: Buat BelSekolah.exe
+        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name BelSekolah --add-data "assets;assets" main.py
+
+      - name: Kemas jadi ZIP
+        shell: pwsh
+        run: |
+          Copy-Item reset_pin.bat dist\BelSekolah\
+          Copy-Item README.md dist\BelSekolah\
+          Copy-Item docs dist\BelSekolah\docs -Recurse
+          Compress-Archive -Path dist\BelSekolah -DestinationPath BelSekolah-Windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BelSekolah-Windows
+          path: BelSekolah-Windows.zip
+
+      - name: Terbitkan di Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Bel Sekolah Otomatis (build ${{ github.run_number }})
+          files: BelSekolah-Windows.zip

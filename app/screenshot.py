@@ -146,6 +146,19 @@ def run(app, out_dir):
         (200, lambda: dialog() and dialog().destroy()),
         (500, lambda: sw().close()),
         (1500, lambda: grab("layar_jam_setelah_pengaturan")),
+        # mode gelap untuk jendela pengaturan & formulir
+        (300, app.toggle_theme),
+        (800, app.open_settings),
+    ]
+    steps += page("schedule", "gelap_1_jadwal")
+    steps += page("display", "gelap_5_tampilan")
+    steps += [
+        (300, lambda: sw().show("schedule")),
+        (800, blocking(first_bell_dialog, [
+            (1500, lambda: grab("gelap_formulir_bel", dialog())),
+            (200, open_time_picker), (900, lambda: grab("gelap_pemilih_jam"))])),
+        (500, lambda: sw().close()),
+        (300, app.toggle_theme),
     ]
     chain(steps, done=lambda: app.quit_app(confirmed=True))
     root.after(300_000, lambda: app.quit_app(confirmed=True))  # pengaman

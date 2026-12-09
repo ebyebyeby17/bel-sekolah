@@ -64,8 +64,10 @@ class Button(_Canvas):
     PAD = 3
 
     def __init__(self, master, text="", command=None, kind="secondary", icon=None, height=40, width=None,
-                 font_px=15, bg=None, tip=None):
+                 font_px=15, bg=None, tip=None, icon_right=False):
         self.text, self.command, self.kind, self.icon = text, command, kind, icon
+        self.icon_right = icon_right
+        self.on = (bg or parent_bg(master)).upper()
         self.font_px = font_px
         self.hover = self.pressed = self.focus = False
         self.enabled = True
@@ -132,7 +134,10 @@ class Button(_Canvas):
             fill = P["field_hover"] if (self.hover or self.pressed) else None
             fg = P["alert_text"] if k == "danger_ghost" else (P["ink"] if k == "icon" else P["brand"])
             return fill, fg
-        fill = P["field_hover"] if (self.hover or self.pressed) else P["field"]
+        if self.on == P["bg"].upper():   # di atas latar halaman: putih dengan garis tepi agar terlihat
+            fill = P["field_hover"] if (self.hover or self.pressed) else P["surface"]
+        else:
+            fill = P["field_hover"] if (self.hover or self.pressed) else P["field"]
         return fill, P["ink"]
 
     def draw(self):
@@ -143,10 +148,15 @@ class Button(_Canvas):
             self.pic(graphics.rrect(self.bw + 2 * self.PAD, self.bh + 2 * self.PAD, r + 3, None, None,
                                     P["brand"], 2), 0, 0)
         if fill:
-            self.pic(graphics.rrect(self.bw, self.bh, r, fill, None), self.PAD, self.PAD)
+            outline = P["line"] if (self.kind in ("secondary", "chip") and self.on == P["bg"].upper()
+                                    and self.enabled) else None
+            self.pic(graphics.rrect(self.bw, self.bh, r, fill, None, outline, 1 if outline else 0), self.PAD, self.PAD)
         cx, cy = self.PAD + self.bw / 2, self.PAD + self.bh / 2
         tw = fonts.width("semibold", self.font_px, self.text) if self.text else 0
-        if self.icon:
+        if self.icon and self.icon_right and self.text:
+            tx = self.PAD + 16 + tw / 2
+            self.pic(graphics.glyph(self.icon, 18, fg), self.PAD + self.bw - 22, cy, "center")
+        elif self.icon:
             ix = cx - (tw + 8 + 18) / 2 + 9 if self.text else cx
             self.pic(graphics.glyph(self.icon, 18, fg), ix, cy, "center")
             tx = ix + 9 + 8 + tw / 2
@@ -697,7 +707,7 @@ class Select(tk.Frame):
         self.options = list(options)  # [(value, label)]
         self.value, self.command = value, command
         self.btn = Button(self, "", kind="secondary", height=42, width=width, command=self.open, bg=bg,
-                          icon="chevron_down")
+                          icon="chevron_down", icon_right=True)
         self.btn.pack()
         self._label()
 

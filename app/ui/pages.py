@@ -380,8 +380,8 @@ def page_power(sw, body):
     kit.Button(btns, "Simpan jadwal bangun", icon="check", kind="primary", command=create).pack(side="left")
     kit.Button(btns, "Izinkan wake timer", command=lambda: show(*winsys.allow_wake_timers())).pack(side="left", padx=6)
     kit.Button(btns, "Cek status", command=lambda: show(*winsys.query_wake_task())).pack(side="left")
-    kit.Button(btns, "Hapus jadwal bangun", kind="danger_ghost", command=lambda: show(*winsys.delete_wake_task()))\
-        .pack(side="left", padx=6)
+    kit.Button(act, "Hapus jadwal bangun", icon="trash", kind="danger_ghost",
+               command=lambda: show(*winsys.delete_wake_task())).pack(anchor="w", pady=(6, 0))
 
     header(body, "Cara menyalakan PC otomatis", "Panduan lengkap ada di file docs/AUTO-ON.md di folder aplikasi.")
     rows = kit.Rows(body, bg=P["bg"])

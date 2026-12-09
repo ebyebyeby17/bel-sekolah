@@ -12,7 +12,8 @@ from .theme import palette, resolve_mode
 
 NAV = [("schedule", "Jadwal & Event", "bell"), ("audio", "Audio", "note"), ("power", "Auto ON/OFF", "power"),
        ("system", "Sistem & Keamanan", "lock"), ("display", "Tampilan", "palette"),
-       ("history", "Riwayat & Diagnostik", "history"), ("exit", "Keluar", "exit")]
+       ("history", "Riwayat", "history"), ("exit", "Keluar", "exit")]
+TITLES = {"history": "Riwayat & Diagnostik"}
 
 
 def setup_style(root):
@@ -79,7 +80,7 @@ class SettingsWindow:
         self.page = key
         for k, item in self.nav_items.items():
             item.set_selected(k == key)
-        self.title.configure(text=dict((k, l) for k, l, _ in NAV)[key])
+        self.title.configure(text=TITLES.get(key) or dict((k, l) for k, l, _ in NAV)[key])
         for w in self.scroll.inner.winfo_children():
             w.destroy()
         body = tk.Frame(self.scroll.inner, bg=P["bg"])

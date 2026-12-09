@@ -55,7 +55,7 @@ def ask_pin(parent, title="Masukkan PIN", prompt="Masukkan PIN pengaturan"):
     keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "hapus", "0", "ok"]
     for i, k in enumerate(keys):
         if k == "hapus":
-            b = kit.Button(grid, icon="chevron_left", kind="icon", height=64, width=72, command=back)
+            b = kit.Button(grid, "Hapus", kind="icon", height=64, width=72, font_px=15, command=back)
         elif k == "ok":
             b = kit.Button(grid, icon="check", kind="primary", height=64, width=72, command=ok)
         else:

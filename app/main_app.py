@@ -44,6 +44,7 @@ class BellApp:
         self.root.bind("<Control-Shift-s>", lambda e: self.open_settings())
         self.root.bind("<F11>", lambda e: self._guarded(self.toggle_fullscreen))
 
+        self._set_icon()
         self.screen = MainScreen(self.root, self)
         s = self.db.get_settings()
         self._fullscreen = bool(s.get("fullscreen", True))
@@ -58,6 +59,19 @@ class BellApp:
         log.info("Aplikasi dimulai. Data: %s", config.DATA_DIR)
 
     # ------------------------------------------------------------ jendela
+    def _set_icon(self):
+        """Ikon jendela = logo sekolah (berlaku untuk semua jendela & dialog)."""
+        try:
+            import os
+            from PIL import Image, ImageTk
+            path = os.path.join(config.RESOURCE_DIR, "assets", "logo_default.png")
+            im = Image.open(path).convert("RGBA")
+            im.thumbnail((64, 64))
+            self._icon = ImageTk.PhotoImage(im)
+            self.root.iconphoto(True, self._icon)
+        except Exception:  # noqa: BLE001
+            log.debug("Ikon jendela tidak dipasang", exc_info=True)
+
     def run(self):
         self.root.mainloop()
 

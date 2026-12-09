@@ -18,7 +18,12 @@ class ContrastTests(unittest.TestCase):
                 for fg, bg in text_pairs:
                     r = contrast(p[fg], p[bg])
                     self.assertGreaterEqual(r, 4.5, f"{preset}/{mode}: {fg} di atas {bg} = {r:.2f}")
-                for fg, bg in (("brand", "bg"), ("on_alert", "alert")):
+                for fg, bg in (("ink", "field"), ("muted", "field"), ("on_brand", "brand"), ("ok_text", "surface"),
+                               ("ink", "seg_on"), ("muted", "seg_track"), ("brand", "surface")):
+                    r = contrast(p[fg], p[bg])
+                    self.assertGreaterEqual(r, 4.5, f"{preset}/{mode}: {fg} di atas {bg} = {r:.2f}")
+                for fg, bg in (("brand", "bg"), ("on_alert", "alert"), ("control_off", "surface"),
+                               ("brand", "field")):
                     self.assertGreaterEqual(contrast(p[fg], p[bg]), 3.0, f"{preset}/{mode}: {fg}/{bg}")
 
     def test_stop_button(self):

@@ -1,7 +1,7 @@
 """Mode tangkapan layar otomatis:  BelSekolah.exe --screenshot <folder>
 
-Dipakai di server Windows GitHub untuk memotret layar jam, setiap tab pengaturan, dan setiap
-formulir, tanpa ada yang menekan tombol. Hasilnya dipakai untuk memeriksa tampilan sebelum dipakai.
+Dipakai di server Windows GitHub: memotret layar jam, setiap halaman pengaturan, formulir, dan
+pemilih jam/tanggal tanpa ada yang menekan tombol. Hasilnya dipakai untuk memeriksa tampilan.
 """
 import logging
 import os
@@ -9,12 +9,23 @@ import os
 log = logging.getLogger(__name__)
 
 
+def find(widget, cls):
+    out = []
+    for ch in widget.winfo_children():
+        if isinstance(ch, cls):
+            out.append(ch)
+        out.extend(find(ch, cls))
+    return out
+
+
 def run(app, out_dir):
     from PIL import ImageGrab
 
+    from .ui import forms, kit
+    from .ui.widgets import ask_pin
+
     os.makedirs(out_dir, exist_ok=True)
     root = app.root
-    steps = []
     count = [0]
 
     def grab(name, widget=None):
@@ -23,137 +34,118 @@ def run(app, out_dir):
         if widget is None:
             im = ImageGrab.grab()
         else:
-            x, y = widget.winfo_rootx(), widget.winfo_rooty()
-            im = ImageGrab.grab(bbox=(x, y, x + widget.winfo_width(), y + widget.winfo_height()))
+            w = widget.winfo_toplevel()
+            x, y = w.winfo_rootx(), w.winfo_rooty()
+            im = ImageGrab.grab(bbox=(x, y, x + w.winfo_width(), y + w.winfo_height()))
         count[0] += 1
-        path = os.path.join(out_dir, f"{count[0]:02d}_{name}.png")
-        im.save(path)
-        log.info("Tangkapan layar: %s", path)
+        im.save(os.path.join(out_dir, f"{count[0]:02d}_{name}.png"))
+        log.info("Tangkapan layar %s", name)
 
-    def grab_dialog(name):
-        def cb():
-            w = root.grab_current()
-            if w is not None and w is not root:
-                grab(name, w.winfo_toplevel())
-                w.winfo_toplevel().destroy()
-        return cb
+    def dialog():
+        w = root.grab_current()
+        return w.winfo_toplevel() if w is not None and w is not root else None
 
-    def step(delay):
-        def deco(fn):
-            steps.append((delay, fn))
-            return fn
-        return deco
+    def chain(steps, done=None):
+        """Jalankan langkah berurutan; tiap langkah (jeda_ms, fungsi)."""
+        def go(i):
+            if i >= len(steps):
+                if done:
+                    root.after(10, done)
+                return
+            delay, fn = steps[i]
 
-    @step(3000)
-    def _main_light():
-        grab("layar_jam_terang")
+            def run_one():
+                try:
+                    fn()
+                except Exception:
+                    log.exception("Langkah gagal: %s", getattr(fn, "__name__", fn))
+                root.after(10, lambda: go(i + 1))
+            root.after(delay, run_one)
+        go(0)
 
-    @step(800)
-    def _main_dark():
-        app.toggle_theme()
+    def blocking(open_fn, inside):
+        """Buka dialog modal, lalu jalankan langkah 'inside' selama dialog terbuka; dialog ditutup di akhir."""
+        def fn():
+            chain(inside + [(300, lambda: dialog() and dialog().destroy())])
+            open_fn()
+        return fn
 
-    @step(1500)
-    def _grab_dark():
-        grab("layar_jam_gelap")
-        app.toggle_theme()
+    sw = lambda: app.settings_win  # noqa: E731
 
-    @step(1000)
-    def _open_settings():
-        app.open_settings()
+    def page(key, name, scroll=False):
+        steps = [(100, lambda: sw().show(key)), (1000, lambda: grab(f"pengaturan_{name}", sw().win))]
+        if scroll:
+            steps += [(100, lambda: sw().scroll.cv.yview_moveto(1.0)), (700, lambda: grab(f"pengaturan_{name}_bawah", sw().win))]
+        return steps
 
-    tabs = ["jadwal_event", "audio", "auto_on_off", "sistem_keamanan", "tampilan", "riwayat", "keluar"]
-    for i, name in enumerate(tabs):
-        def _tab(i=i, name=name):
-            sw = app.settings_win
-            sw.nb.select(i)
-        steps.append((1200, _tab))
+    def first_bell_dialog():
+        s = sw()
+        prof = app.db.get_profile(s.sched_sel)
+        forms.bell_dialog(s.win, app, prof, app.db.list_bells(prof["id"])[0])
 
-        def _g(name=name):
-            grab(f"pengaturan_{name}", app.settings_win.win)
-        steps.append((900, _g))
+    def open_time_picker():
+        tf = find(dialog(), kit.TimeField)[0]
+        tf.open_picker()
 
-    @step(800)
-    def _dlg_bell():
-        sw = app.settings_win
-        sw.nb.select(0)
-        t = sw.tabs["schedule"]
-        kids = t.btree.get_children()
-        if kids:
-            t.btree.selection_set(kids[0])
-        root.after(1500, grab_dialog("formulir_bel"))
-        t.edit_bell()
+    def pick_hour():
+        pop = [w for w in dialog().winfo_children() if isinstance(w, kit.Popover)][0]
+        btns = find(pop, kit.Button)
+        btns[7].command()  # pilih jam 07, lalu panel menit terbuka
 
-    @step(800)
-    def _dlg_event():
-        t = app.settings_win.tabs["schedule"]
-        root.after(1500, grab_dialog("formulir_event"))
-        t.add_profile("event")
+    def close_popovers():
+        for w in dialog().winfo_children():
+            if isinstance(w, kit.Popover):
+                w.close()
 
-    @step(800)
-    def _dlg_power():
-        sw = app.settings_win
-        sw.nb.select(2)
-        root.after(1500, grab_dialog("formulir_auto_off"))
-        sw.tabs["power"].add()
+    def mode_count():
+        seg = [w for w in find(dialog(), kit.Segmented) if any(k == "count" for k, _ in w.options)][0]
+        seg._choose("count")
 
-    @step(800)
-    def _dlg_preview():
-        sw = app.settings_win
-        sw.nb.select(0)
-        sw.tabs["schedule"].preview()
+    def open_date_picker():
+        find(dialog(), kit.DateField)[0].open_picker()
 
-    @step(1500)
-    def _grab_preview():
-        grab_dialog("pratinjau_jadwal")()
+    def open_select():
+        find(dialog(), kit.Select)[0].open()
 
-    @step(800)
-    def _dlg_pin():
-        from .ui.widgets import ask_pin
-        root.after(1500, grab_dialog("papan_pin"))
-        ask_pin(app.settings_win.win)
-
-    @step(800)
-    def _countdown():
-        app.run_power_countdown({"action": "shutdown", "countdown_sec": 30}, dry_run=True)
-
-    @step(1500)
-    def _grab_countdown():
-        grab_dialog("hitung_mundur_auto_off")()
-
-    @step(800)
-    def _close_settings():
-        app.settings_win.close()
-        from .audio import PlayRequest
-        a = app.db.list_audio()
-        if a:
-            app.player.play(PlayRequest(title="Bel Masuk", path=app.db.audio_path(a[0]["filename"]),
-                                        mode="count", count=3, gap_sec=2, source="jadwal"))
-
-    @step(1200)
-    def _grab_ringing():
-        grab("layar_jam_saat_bel_berbunyi")
-        app.player.stop()
-
-    @step(2500)
-    def _grab_after():
-        grab("layar_jam_setelah_bel")
-
-    @step(500)
-    def _quit():
-        app.quit_app(confirmed=True)
-
-    def run_step(i):
-        if i >= len(steps):
-            return
-        delay, fn = steps[i]
-
-        def go():
-            try:
-                fn()
-            except Exception:
-                log.exception("Langkah tangkapan layar gagal: %s", fn.__name__)
-            root.after(10, lambda: run_step(i + 1))
-        root.after(delay, go)
-
-    run_step(0)
-    root.after(180_000, lambda: app.quit_app(confirmed=True))  # pengaman
+    steps = [
+        (3000, lambda: grab("layar_jam_terang")),
+        (300, app.toggle_theme),
+        (1500, lambda: grab("layar_jam_gelap")),
+        (300, app.toggle_theme),
+        (800, app.open_settings),
+    ]
+    steps += page("schedule", "1_jadwal", scroll=True)
+    steps += page("audio", "2_audio")
+    steps += page("power", "3_auto_on_off", scroll=True)
+    steps += page("system", "4_sistem", scroll=True)
+    steps += page("display", "5_tampilan", scroll=True)
+    steps += page("history", "6_riwayat", scroll=True)
+    steps += page("exit", "7_keluar")
+    steps += [
+        (300, lambda: sw().show("schedule")),
+        (800, blocking(first_bell_dialog, [
+            (1500, lambda: grab("formulir_bel", dialog())),
+            (200, mode_count), (700, lambda: grab("formulir_bel_ulang", dialog())),
+            (200, open_time_picker), (900, lambda: grab("pemilih_jam")),
+            (200, pick_hour), (900, lambda: grab("pemilih_menit")),
+            (200, close_popovers), (200, open_select), (900, lambda: grab("pilihan_suara")),
+            (200, close_popovers)])),
+        (500, blocking(lambda: forms.profile_dialog(sw().win, app.db, "event"), [
+            (1500, lambda: grab("formulir_event", dialog())),
+            (200, open_date_picker), (900, lambda: grab("pemilih_tanggal")), (200, close_popovers)])),
+        (500, blocking(lambda: forms.power_dialog(sw().win, app.db), [
+            (1500, lambda: grab("formulir_auto_off", dialog()))])),
+        (500, blocking(lambda: forms.preview_dialog(sw().win, app), [
+            (1500, lambda: grab("pratinjau_jadwal", dialog()))])),
+        (500, blocking(lambda: kit.confirm(sw().win, "Hapus bel?", "Bel \"Bel Masuk\" pukul 07:00 akan dihapus.",
+                                           "Hapus", danger=True), [
+            (1200, lambda: grab("konfirmasi_hapus", dialog()))])),
+        (500, blocking(lambda: ask_pin(sw().win), [(1200, lambda: grab("papan_pin", dialog()))])),
+        (500, lambda: app.run_power_countdown({"action": "shutdown", "countdown_sec": 30}, dry_run=True)),
+        (1500, lambda: grab("hitung_mundur_auto_off", dialog())),
+        (200, lambda: dialog() and dialog().destroy()),
+        (500, lambda: sw().close()),
+        (1500, lambda: grab("layar_jam_setelah_pengaturan")),
+    ]
+    chain(steps, done=lambda: app.quit_app(confirmed=True))
+    root.after(300_000, lambda: app.quit_app(confirmed=True))  # pengaman

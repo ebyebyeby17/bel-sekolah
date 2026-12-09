@@ -106,53 +106,45 @@ def build(st, W, H, pal, flip):
         vval, vcol = f"{level}%", pal["ink"]
     chip("volume", tx - 12 * s, vlabel, vval, vcol, align="right")
 
-    # ------------------------------------------------ identitas sekolah
+    # ------------------------------------------------ identitas sekolah (logo di atas, nama di bawahnya)
+    lh = 112 * s
     logo_im = None
     if st.get("logo"):
         try:
-            logo_im = graphics.scaled_logo(st["logo"], st.get("logo_mtime", 0), int(128 * s))
+            logo_im = graphics.scaled_logo(st["logo"], st.get("logo_mtime", 0), int(lh))
         except OSError:
             logo_im = None
     name, sub = st.get("school_name") or "", st.get("subtitle") or ""
-    lh = 128 * s
-    lw = logo_im.width if logo_im else 0
-    logo = logo_im
-    gap = 28 * s if logo else 0
-    max_text = 1180 * s - lw - gap
-    npx = fonts.fit("semibold", 46 * s, name, max_text)
-    spx = 24 * s
+    max_text = 1100 * s
+    npx = fonts.fit("semibold", 40 * s, name, max_text)
+    spx = P(22, 14)
     sub = fonts.ellipsize("regular", spx, sub, max_text) if sub else ""
-    tw = max(fonts.width("semibold", npx, name), fonts.width("regular", spx, sub) if sub else 0)
-    x0 = cx - (lw + gap + tw) / 2
-    ly = Y(128)
-    if logo:
-        img("logo", x0, ly, logo)
-    mid = ly + lh / 2
+    if logo_im:
+        img("logo", cx, Y(110) + lh / 2, logo_im, "center")
+    name_y = Y(256) if logo_im else Y(200)
+    text("name", cx, name_y, name, "semibold", npx, pal["ink"], "center")
     if sub:
-        text("name", x0 + lw + gap, mid - 17 * s, name, "semibold", npx, pal["ink"])
-        text("sub", x0 + lw + gap, mid + 24 * s, sub, "regular", spx, pal["muted"])
-    else:
-        text("name", x0 + lw + gap, mid, name, "semibold", npx, pal["ink"])
+        text("sub", cx, name_y + 36 * s, sub, "regular", spx, pal["muted"], "center")
 
     # ------------------------------------------------ tanggal + kartu flip (titik fokus)
     now = st["now"]
     values = [f"{now:%H}", f"{now:%M}"] + ([f"{now:%S}"] if st.get("show_seconds", True) else [])
     n = len(values)
     cw, cg = (400, 40) if n == 3 else (470, 48)
-    ch = 340
+    ch = 330
     total = (n * cw + (n - 1) * cg) * s
     cx0 = cx - total / 2
-    cy0 = Y(376)
+    cy0 = Y(392)
     pad = flip.pad(int(ch * s))
     for i, v in enumerate(values):
         im, anim = flip.frame(f"card{i}", v, int(cw * s), int(ch * s), pal)
         animating |= anim
         img(f"card{i}", cx0 + i * (cw + cg) * s - pad, cy0 - pad, im)
     # tanggal digambar setelah kartu agar tidak tertutup bayangan kartu
-    text("date", cx, Y(330), st["date_text"], "regular", 38 * s, pal["ink"], "center")
+    text("date", cx, Y(348), st["date_text"], "regular", 34 * s, pal["ink"], "center")
 
     # ------------------------------------------------ panel bel
-    px0, py0, pw, ph = cx0, Y(772), total, 168 * s
+    px0, py0, pw, ph = cx0, Y(762), total, 160 * s
     playing = st.get("playing")
     pbg = pal["alert"] if playing else pal["surface"]
     img("panel", px0, py0, graphics.rrect(int(pw), int(ph), int(24 * s), pbg, pal["bg"]))
@@ -162,9 +154,9 @@ def build(st, W, H, pal, flip):
 
     def left_block(label, title, meta, c_label, c_title, c_meta, x=lx, max_w=left_max):
         tpx = fonts.fit("semibold", 50 * s, title, max_w)
-        text("p_label", x, py0 + 42 * s, label, "medium", P(22, 15), c_label)
-        text("p_title", x, py0 + 86 * s, title, "semibold", tpx, c_title)
-        text("p_meta", x, py0 + 130 * s, fonts.ellipsize("regular", P(24, 15), meta, max_w), "regular", P(24, 15), c_meta)
+        text("p_label", x, py0 + 40 * s, label, "medium", P(22, 15), c_label)
+        text("p_title", x, py0 + 82 * s, title, "semibold", tpx, c_title)
+        text("p_meta", x, py0 + 124 * s, fonts.ellipsize("regular", P(24, 15), meta, max_w), "regular", P(24, 15), c_meta)
 
     def hinge(color):
         hx = px0 + pw - right_w
@@ -210,8 +202,8 @@ def build(st, W, H, pal, flip):
         value, label = _countdown(now, when)
         rc = hx + right_w / 2
         vpx = fonts.fit("semibold", 46 * s, value, right_w - 40 * s)
-        text("p_cd", rc, py0 + 74 * s, value, "semibold", vpx, pal["ink"], "center")
-        text("p_cdl", rc, py0 + 120 * s, label, "medium", P(22, 15), pal["muted"], "center")
+        text("p_cd", rc, py0 + 70 * s, value, "semibold", vpx, pal["ink"], "center")
+        text("p_cdl", rc, py0 + 114 * s, label, "medium", P(22, 15), pal["muted"], "center")
     elif st.get("has_bells"):
         left_block("Tidak ada bel dalam 7 hari ke depan", "Standby",
                    "Periksa jadwal dan event lewat menu di pojok kiri atas", pal["muted"], pal["ink"], pal["muted"])
@@ -222,7 +214,7 @@ def build(st, W, H, pal, flip):
 
     # ------------------------------------------------ peringatan & kaki
     if st.get("error_text"):
-        text("error", cx, Y(984), fonts.ellipsize("medium", P(22, 15), st["error_text"], total),
+        text("error", cx, Y(964), fonts.ellipsize("medium", P(22, 15), st["error_text"], total),
              "medium", P(22, 15), pal["alert_text"], "center")
     fy = Y(1040)
     text("hint", M, fy, "Ketuk menu atau tekan Ctrl+Shift+S untuk pengaturan.  Tab untuk berpindah tombol.",

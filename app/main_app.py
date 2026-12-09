@@ -124,6 +124,15 @@ class BellApp:
         self.root.attributes("-topmost", False)
         self.settings_win = SettingsWindow(self)
 
+    def on_settings_changed(self, values):
+        """Dipanggil jendela pengaturan setiap kali ada pengaturan yang berubah."""
+        if "autostart" in values:
+            winsys.set_autostart(bool(values["autostart"]))
+        if "fullscreen" in values:
+            self._fullscreen = bool(values["fullscreen"])
+        self.apply_window_settings()
+        self.screen.apply_settings()
+
     def settings_closed(self):
         self.settings_win = None
         self.apply_window_settings()
@@ -140,10 +149,10 @@ class BellApp:
 
     def quit_app(self, confirmed=False):
         if not confirmed:
-            from tkinter import messagebox
+            from .ui import kit
             parent = self.settings_win.win if self.settings_win else self.root
-            if not messagebox.askyesno("Tutup aplikasi", "Tutup aplikasi? Bel tidak akan berbunyi "
-                                       "sampai aplikasi dijalankan lagi.", parent=parent):
+            if not kit.confirm(parent, "Tutup aplikasi?", "Bel tidak akan berbunyi sampai aplikasi dibuka lagi.",
+                               "Tutup aplikasi", danger=True):
                 return
         log.info("Aplikasi ditutup oleh pengguna")
         self.engine.stop()

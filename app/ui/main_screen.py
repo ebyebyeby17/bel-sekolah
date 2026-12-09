@@ -74,6 +74,8 @@ class MainScreen:
         self.s = self.app.db.get_settings()
         self.mode = resolve_mode(self.s.get("theme_mode", "light"))
         self.pal = palette(self.s.get("color_preset"), self.mode)
+        from . import kit
+        kit.use(self.pal)  # dialog PIN & hitung mundur ikut tema layar
         self.flip.anim = bool(self.s.get("animations", True)) and _windows_animations_on()
         self.flip.reset()
         self.logo = logo_path(self.s)

@@ -49,11 +49,22 @@ def palette(preset_name, mode):
         return dict(mode="dark", bg="#0F0F16", surface="#1B1A26", surface_hover="#262536",
                     ink="#F2F1F7", muted="#A6A5B8", brand=p["brand_dark"], split="#0F0F16",
                     alert="#C21F33", on_alert="#FFFFFF", on_alert_muted="#FFE3E6",
-                    alert_text="#FF8A93", card_shadow=False)
+                    alert_text="#FF8A93", card_shadow=False,
+                    # token untuk jendela pengaturan
+                    field="#24233A", field_hover="#2E2D46", line="#33324A", control_off="#77768F",
+                    on_brand="#0F0F16", ok_text="#6FCF9F", seg_track="#24233A", seg_on="#3B3A55")
     return dict(mode="light", bg="#EDEEF2", surface="#FFFFFF", surface_hover="#E2E4EC",
                 ink=p["ink"], muted="#575A6B", brand=p["brand"], split="#EDEEF2",
                 alert="#C8102E", on_alert="#FFFFFF", on_alert_muted="#FFE3E6",
-                alert_text="#C8102E", card_shadow=True)
+                alert_text="#C8102E", card_shadow=True,
+                field="#F3F4F7", field_hover="#E7E9EF", line="#DFE1E8", control_off="#878B9D",
+                on_brand="#FFFFFF", ok_text="#1B7A48", seg_track="#E4E6EC", seg_on="#FFFFFF")
+
+
+def mix(a, b, t):
+    """Campur dua warna hex; t=0 -> a, t=1 -> b."""
+    ra, rb = hex_rgb(a), hex_rgb(b)
+    return "#%02X%02X%02X" % tuple(int(x + (y - x) * t) for x, y in zip(ra, rb))
 
 
 def format_date(d, fmt="long"):

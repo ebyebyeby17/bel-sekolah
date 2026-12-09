@@ -169,3 +169,112 @@ class FlipCards:
             m = mask.crop((0, hinge - pad, w, h)).resize((w, fh), Image.BILINEAR)
             img.paste(flap, (pad, hinge), m)
         return img, True
+
+
+@lru_cache(maxsize=512)
+def glyph(name, size, color, on=None):
+    """Ikon garis sederhana yang digambar sendiri, satu gaya untuk seluruh pengaturan.
+    on=None -> latar transparan."""
+    s = int(size) * 4
+    im = Image.new("RGBA", (s, s), _rgba(on) if on else (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    c = _rgba(color)
+    w = max(2, int(s * 0.085))
+
+    def line(*pts):
+        d.line(pts, fill=c, width=w, joint="curve")
+        for p in (pts[0], pts[-1]):
+            d.ellipse((p[0] - w / 2, p[1] - w / 2, p[0] + w / 2, p[1] + w / 2), fill=c)
+
+    def rect(x0, y0, x1, y1, r):
+        d.rounded_rectangle((x0, y0, x1, y1), radius=r, outline=c, width=w)
+
+    S = s
+    if name == "plus":
+        line((S * .5, S * .2), (S * .5, S * .8)); line((S * .2, S * .5), (S * .8, S * .5))
+    elif name == "minus":
+        line((S * .22, S * .5), (S * .78, S * .5))
+    elif name == "play":
+        d.polygon([(S * .3, S * .2), (S * .3, S * .8), (S * .8, S * .5)], fill=c)
+    elif name == "stop":
+        d.rounded_rectangle((S * .26, S * .26, S * .74, S * .74), radius=S * .06, fill=c)
+    elif name == "edit":
+        line((S * .24, S * .76), (S * .32, S * .56), (S * .66, S * .22), (S * .78, S * .34), (S * .44, S * .68),
+             (S * .24, S * .76))
+    elif name == "trash":
+        line((S * .2, S * .28), (S * .8, S * .28)); line((S * .4, S * .28), (S * .42, S * .18), (S * .58, S * .18),
+                                                        (S * .6, S * .28))
+        line((S * .28, S * .34), (S * .32, S * .82), (S * .68, S * .82), (S * .72, S * .34))
+    elif name == "copy":
+        rect(S * .32, S * .32, S * .8, S * .8, S * .08); line((S * .2, S * .66), (S * .2, S * .2), (S * .66, S * .2))
+    elif name == "check":
+        line((S * .22, S * .52), (S * .42, S * .72), (S * .8, S * .3))
+    elif name == "close":
+        line((S * .26, S * .26), (S * .74, S * .74)); line((S * .74, S * .26), (S * .26, S * .74))
+    elif name == "chevron_down":
+        line((S * .28, S * .4), (S * .5, S * .62), (S * .72, S * .4))
+    elif name == "chevron_left":
+        line((S * .6, S * .26), (S * .38, S * .5), (S * .6, S * .74))
+    elif name == "chevron_right":
+        line((S * .4, S * .26), (S * .62, S * .5), (S * .4, S * .74))
+    elif name == "clock":
+        d.ellipse((S * .16, S * .16, S * .84, S * .84), outline=c, width=w); line((S * .5, S * .3), (S * .5, S * .5),
+                                                                                    (S * .64, S * .6))
+    elif name == "calendar":
+        rect(S * .16, S * .24, S * .84, S * .82, S * .08); line((S * .16, S * .42), (S * .84, S * .42))
+        line((S * .34, S * .14), (S * .34, S * .3)); line((S * .66, S * .14), (S * .66, S * .3))
+    elif name == "bell":
+        d.chord((S * .22, S * .18, S * .78, S * .9), 180, 360, outline=c, width=w)
+        line((S * .22, S * .54), (S * .2, S * .7), (S * .8, S * .7), (S * .78, S * .54))
+        line((S * .44, S * .8), (S * .56, S * .8))
+    elif name == "note":
+        line((S * .42, S * .72), (S * .42, S * .2), (S * .74, S * .14), (S * .74, S * .62))
+        d.ellipse((S * .2, S * .62, S * .44, S * .82), fill=c); d.ellipse((S * .52, S * .52, S * .76, S * .72), fill=c)
+    elif name == "power":
+        d.arc((S * .2, S * .22, S * .8, S * .82), 300, 240, fill=c, width=w); line((S * .5, S * .14), (S * .5, S * .46))
+    elif name == "lock":
+        rect(S * .22, S * .44, S * .78, S * .84, S * .08)
+        d.arc((S * .32, S * .16, S * .68, S * .6), 180, 360, fill=c, width=w)
+        line((S * .32, S * .38), (S * .32, S * .46)); line((S * .68, S * .38), (S * .68, S * .46))
+    elif name == "palette":
+        d.ellipse((S * .16, S * .16, S * .84, S * .84), outline=c, width=w)
+        d.pieslice((S * .16, S * .16, S * .84, S * .84), 90, 270, fill=c)
+    elif name == "history":
+        d.arc((S * .16, S * .16, S * .84, S * .84), 200, 160, fill=c, width=w)
+        line((S * .5, S * .32), (S * .5, S * .52), (S * .64, S * .6))
+        d.polygon([(S * .1, S * .42), (S * .3, S * .44), (S * .18, S * .6)], fill=c)
+    elif name == "exit":
+        line((S * .5, S * .2), (S * .22, S * .2), (S * .22, S * .8), (S * .5, S * .8))
+        line((S * .44, S * .5), (S * .84, S * .5)); line((S * .7, S * .36), (S * .84, S * .5), (S * .7, S * .64))
+    elif name == "folder":
+        line((S * .16, S * .3), (S * .16, S * .78), (S * .84, S * .78), (S * .84, S * .38), (S * .5, S * .38),
+             (S * .42, S * .28), (S * .16, S * .28))
+    elif name == "warn":
+        line((S * .5, S * .16), (S * .86, S * .8), (S * .14, S * .8), (S * .5, S * .16))
+        line((S * .5, S * .4), (S * .5, S * .58)); d.ellipse((S * .46, S * .66, S * .54, S * .74), fill=c)
+    elif name == "download":
+        line((S * .5, S * .16), (S * .5, S * .6)); line((S * .32, S * .44), (S * .5, S * .62), (S * .68, S * .44))
+        line((S * .2, S * .72), (S * .2, S * .84), (S * .8, S * .84), (S * .8, S * .72))
+    elif name == "eye":
+        d.ellipse((S * .12, S * .3, S * .88, S * .7), outline=c, width=w)
+        d.ellipse((S * .4, S * .4, S * .6, S * .6), fill=c)
+    return im.resize((int(size), int(size)), Image.LANCZOS)
+
+
+def remove_corner_white(im, thresh=40):
+    """Jika sudut gambar putih pekat, hapus latar putih yang tersambung ke sudut (logo JPG)."""
+    from PIL import ImageDraw
+    w, h = im.size
+    corners = [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]
+    if not all(im.getpixel(c)[3] > 200 and min(im.getpixel(c)[:3]) > 235 for c in corners):
+        return im
+    ref = im.convert("RGB")
+    for c in corners:
+        ImageDraw.floodfill(ref, c, (255, 0, 254), thresh=thresh)
+    px, out = ref.load(), im.copy()
+    op = out.load()
+    for y in range(h):
+        for x in range(w):
+            if px[x, y] == (255, 0, 254):
+                op[x, y] = op[x, y][:3] + (0,)
+    return out.crop(out.getbbox() or (0, 0, w, h))

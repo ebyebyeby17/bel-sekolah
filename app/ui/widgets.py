@@ -1,212 +1,122 @@
-"""Komponen formulir yang ramah pengguna: input jam, tanggal, hari, PIN, dan dialog hitung mundur."""
-import datetime as dt
+"""Dialog kecil yang juga dipakai dari layar jam: papan PIN dan hitung mundur Auto-OFF."""
 import tkinter as tk
-from tkinter import messagebox, ttk
 
-from ..scheduler import DAY_SHORT
-from .theme import BULAN
-
-
-def make_modal(win, parent):
-    win.transient(parent)
-    win.attributes("-topmost", True)
-    win.update_idletasks()
-    # pusatkan terhadap layar
-    w, h = win.winfo_reqwidth(), win.winfo_reqheight()
-    x = (win.winfo_screenwidth() - w) // 2
-    y = max(0, (win.winfo_screenheight() - h) // 2)
-    win.geometry(f"+{x}+{y}")
-    win.grab_set()
-    win.focus_force()
+from . import graphics, kit
+from .kit import P
 
 
-def make_tree(parent, columns, headings, widths, height=10):
-    frame = ttk.Frame(parent)
-    frame.pack(fill="both", expand=True)
-    tree = ttk.Treeview(frame, columns=columns, show="headings", selectmode="browse", height=height)
-    for c, h, w in zip(columns, headings, widths):
-        tree.heading(c, text=h)
-        tree.column(c, width=w, minwidth=40, stretch=True, anchor="w")
-    sb = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
-    tree.configure(yscrollcommand=sb.set)
-    tree.pack(side="left", fill="both", expand=True)
-    sb.pack(side="right", fill="y")
-    return tree
-
-
-def selected_id(tree):
-    sel = tree.selection()
-    return int(sel[0]) if sel else None
-
-
-class TimeField(ttk.Frame):
-    """Input jam & menit dengan tombol naik/turun (tanpa perlu mengetik format)."""
-
-    def __init__(self, master, value="07:00"):
-        super().__init__(master)
-        self.h = tk.StringVar()
-        self.m = tk.StringVar()
-        ttk.Spinbox(self, from_=0, to=23, width=4, wrap=True, textvariable=self.h,
-                    format="%02.0f", font=("Segoe UI", 12)).pack(side="left")
-        ttk.Label(self, text=" : ", font=("Segoe UI", 12, "bold")).pack(side="left")
-        ttk.Spinbox(self, from_=0, to=59, width=4, wrap=True, textvariable=self.m,
-                    format="%02.0f", font=("Segoe UI", 12)).pack(side="left")
-        self.set(value)
-
-    def set(self, value):
-        try:
-            h, m = (value or "07:00").split(":")
-            self.h.set(f"{int(h):02d}")
-            self.m.set(f"{int(m):02d}")
-        except ValueError:
-            self.h.set("07")
-            self.m.set("00")
-
-    def get(self):
-        h, m = int(self.h.get()), int(self.m.get())
-        if not (0 <= h <= 23 and 0 <= m <= 59):
-            raise ValueError("Jam harus 00–23 dan menit 00–59.")
-        return f"{h:02d}:{m:02d}"
-
-
-class DateField(ttk.Frame):
-    """Input tanggal: hari, nama bulan, tahun."""
-
-    def __init__(self, master, value=None):
-        super().__init__(master)
-        self.d = tk.StringVar()
-        self.mo = tk.StringVar()
-        self.y = tk.StringVar()
-        ttk.Spinbox(self, from_=1, to=31, width=4, wrap=True, textvariable=self.d,
-                    font=("Segoe UI", 12)).pack(side="left")
-        ttk.Combobox(self, values=BULAN, width=11, state="readonly", textvariable=self.mo,
-                     font=("Segoe UI", 12)).pack(side="left", padx=4)
-        ttk.Spinbox(self, from_=2020, to=2100, width=6, textvariable=self.y,
-                    font=("Segoe UI", 12)).pack(side="left")
-        self.set(value)
-
-    def set(self, value):
-        try:
-            d = dt.date.fromisoformat(value) if value else dt.date.today()
-        except ValueError:
-            d = dt.date.today()
-        self.d.set(str(d.day))
-        self.mo.set(BULAN[d.month - 1])
-        self.y.set(str(d.year))
-
-    def get(self):
-        try:
-            return dt.date(int(self.y.get()), BULAN.index(self.mo.get()) + 1, int(self.d.get())).isoformat()
-        except (ValueError, IndexError):
-            raise ValueError("Tanggal tidak valid (cek tanggal 29–31 di bulan tersebut).")
-
-
-class DaysField(ttk.Frame):
-    """Centang hari Senin–Minggu + tombol cepat."""
-
-    def __init__(self, master, mask="1111100"):
-        super().__init__(master)
-        row = ttk.Frame(self)
-        row.pack(anchor="w")
-        self.vars = []
-        for name in DAY_SHORT:
-            v = tk.IntVar()
-            ttk.Checkbutton(row, text=name, variable=v).pack(side="left", padx=(0, 6))
-            self.vars.append(v)
-        quick = ttk.Frame(self)
-        quick.pack(anchor="w", pady=(4, 0))
-        for label, m in (("Sen–Jum", "1111100"), ("Sen–Sab", "1111110"),
-                         ("Setiap hari", "1111111"), ("Kosongkan", "0000000")):
-            ttk.Button(quick, text=label, command=lambda m=m: self.set(m)).pack(side="left", padx=(0, 4))
-        self.set(mask)
-
-    def set(self, mask):
-        mask = (mask or "0000000").ljust(7, "0")
-        for v, c in zip(self.vars, mask):
-            v.set(1 if c == "1" else 0)
-
-    def get(self):
-        return "".join("1" if v.get() else "0" for v in self.vars)
+def error(parent, title, text):
+    kit.alert(parent, title, text)
 
 
 def ask_pin(parent, title="Masukkan PIN", prompt="Masukkan PIN pengaturan"):
-    """Dialog PIN dengan papan angka besar (cocok untuk layar sentuh). None jika dibatalkan."""
+    """Papan angka besar bergaya ponsel (bisa disentuh atau diketik). None jika dibatalkan."""
     win = tk.Toplevel(parent)
     win.title(title)
+    win.configure(bg=P["surface"])
     win.resizable(False, False)
+    win.attributes("-topmost", True)
+    win.transient(parent.winfo_toplevel())
     result = {"pin": None}
-    pin = tk.StringVar()
-    frm = ttk.Frame(win, padding=16)
-    frm.pack()
-    ttk.Label(frm, text=prompt, font=("Segoe UI", 13)).grid(row=0, column=0, columnspan=3, pady=(0, 8))
-    shown = ttk.Label(frm, text="", font=("Consolas", 26), width=10, anchor="center", relief="sunken")
-    shown.grid(row=1, column=0, columnspan=3, pady=(0, 10), sticky="ew")
+    pin = []
+    body = tk.Frame(win, bg=P["surface"], padx=28, pady=24)
+    body.pack()
+    tk.Label(body, text=title, bg=P["surface"], fg=P["ink"], font=kit.F("semibold", 22)).pack()
+    tk.Label(body, text=prompt, bg=P["surface"], fg=P["muted"], font=kit.F("regular", 15)).pack(pady=(2, 14))
+    dots = kit._Canvas(body, 260, 24, P["surface"])
+    dots.pack(pady=(0, 18))
 
-    def refresh(*_):
-        shown.config(text="●" * len(pin.get()))
+    def paint():
+        dots.clear()
+        n = max(4, len(pin))
+        gap = 22
+        x0 = 130 - (n - 1) * gap / 2
+        for i in range(n):
+            filled = i < len(pin)
+            dots.pic(graphics.rrect(14, 14, 7, P["ink"] if filled else None, None, P["control_off"], 0 if filled else 2),
+                     x0 + i * gap - 7, 5)
 
-    pin.trace_add("write", refresh)
+    def press(d):
+        if len(pin) < 12:
+            pin.append(d)
+            paint()
 
-    def press(ch):
-        if len(pin.get()) < 12:
-            pin.set(pin.get() + ch)
+    def back():
+        if pin:
+            pin.pop()
+            paint()
 
     def ok(*_):
-        result["pin"] = pin.get()
+        result["pin"] = "".join(pin)
         win.destroy()
 
-    keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"]
+    grid = tk.Frame(body, bg=P["surface"])
+    grid.pack()
+    keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "hapus", "0", "ok"]
     for i, k in enumerate(keys):
-        if k == "⌫":
-            cmd = lambda: pin.set(pin.get()[:-1])
-        elif k == "OK":
-            cmd = ok
+        if k == "hapus":
+            b = kit.Button(grid, icon="chevron_left", kind="icon", height=64, width=72, command=back)
+        elif k == "ok":
+            b = kit.Button(grid, icon="check", kind="primary", height=64, width=72, command=ok)
         else:
-            cmd = lambda k=k: press(k)
-        tk.Button(frm, text=k, width=5, height=2, font=("Segoe UI", 16, "bold"), command=cmd)\
-            .grid(row=2 + i // 3, column=i % 3, padx=4, pady=4)
-    ttk.Button(frm, text="Batal", command=win.destroy).grid(row=6, column=0, columnspan=3, pady=(8, 0), sticky="ew")
+            b = kit.Button(grid, k, kind="chip", height=64, width=72, font_px=26, command=lambda k=k: press(k))
+        b.grid(row=i // 3, column=i % 3, padx=4, pady=4)
+    kit.Button(body, "Batal", kind="ghost", command=win.destroy, height=40).pack(pady=(12, 0))
     win.bind("<Return>", ok)
     win.bind("<Escape>", lambda e: win.destroy())
-    win.bind("<BackSpace>", lambda e: pin.set(pin.get()[:-1]))
+    win.bind("<BackSpace>", lambda e: back())
     for d in "0123456789":
         win.bind(d, lambda e, d=d: press(d))
-    make_modal(win, parent)
+        win.bind(f"<KP_{d}>", lambda e, d=d: press(d))
+    paint()
+    win.update_idletasks()
+    w, h = win.winfo_reqwidth(), win.winfo_reqheight()
+    win.geometry(f"+{(win.winfo_screenwidth() - w) // 2}+{max(0, (win.winfo_screenheight() - h) // 2)}")
+    win.grab_set()
+    win.focus_force()
     parent.wait_window(win)
     return result["pin"]
 
 
 class CountdownDialog:
-    """Hitung mundur besar sebelum PC dimatikan, dengan tombol BATAL."""
+    """Hitung mundur besar sebelum PC dimatikan, dengan tombol Batalkan yang menonjol."""
 
     def __init__(self, root, title, seconds, on_confirm, on_cancel=None):
-        self.root = root
         self.left = int(seconds)
-        self.on_confirm = on_confirm
-        self.on_cancel = on_cancel
+        self.on_confirm, self.on_cancel = on_confirm, on_cancel
         self.win = tk.Toplevel(root)
         self.win.title(title)
-        self.win.configure(bg="#1B1B1B")
+        self.win.configure(bg=P["surface"])
+        self.win.attributes("-topmost", True)
+        self.win.resizable(False, False)
         self.win.protocol("WM_DELETE_WINDOW", self.cancel)
-        tk.Label(self.win, text=title, font=("Segoe UI", 22, "bold"), fg="#FFFFFF", bg="#1B1B1B")\
-            .pack(padx=40, pady=(30, 10))
-        self.lbl = tk.Label(self.win, font=("Consolas", 64, "bold"), fg="#FFC83D", bg="#1B1B1B")
-        self.lbl.pack(padx=40)
-        tk.Label(self.win, text="Tekan BATALKAN jika komputer masih digunakan.",
-                 font=("Segoe UI", 13), fg="#CCCCCC", bg="#1B1B1B").pack(pady=(4, 16))
-        row = tk.Frame(self.win, bg="#1B1B1B")
-        row.pack(pady=(0, 30))
-        tk.Button(row, text="BATALKAN", font=("Segoe UI", 18, "bold"), bg="#FF4D57", fg="white",
-                  padx=30, pady=10, command=self.cancel).pack(side="left", padx=10)
-        tk.Button(row, text="Lakukan sekarang", font=("Segoe UI", 12), padx=10, pady=10,
-                  command=self.confirm).pack(side="left", padx=10)
-        make_modal(self.win, root)
+        b = tk.Frame(self.win, bg=P["surface"], padx=40, pady=30)
+        b.pack()
+        tk.Label(b, text=title, bg=P["surface"], fg=P["ink"], font=kit.F("semibold", 24)).pack()
+        tk.Label(b, text="Komputer akan menjalankan perintah ini dalam", bg=P["surface"], fg=P["muted"],
+                 font=kit.F("regular", 16)).pack(pady=(4, 0))
+        self.lbl = tk.Label(b, bg=P["surface"], fg=P["ink"], font=kit.F("bold", 96))
+        self.lbl.pack()
+        tk.Label(b, text="detik", bg=P["surface"], fg=P["muted"], font=kit.F("medium", 16)).pack(pady=(0, 18))
+        row = tk.Frame(b, bg=P["surface"])
+        row.pack()
+        cancel = kit.Button(row, "Batalkan", icon="close", kind="primary", height=52, width=220, font_px=18,
+                            command=self.cancel)
+        cancel.pack(side="left", padx=6)
+        kit.Button(row, "Lakukan sekarang", kind="secondary", height=52, command=self.confirm).pack(side="left", padx=6)
+        self.win.bind("<Escape>", lambda e: self.cancel())
+        self.win.update_idletasks()
+        w, h = self.win.winfo_reqwidth(), self.win.winfo_reqheight()
+        self.win.geometry(f"+{(self.win.winfo_screenwidth() - w) // 2}+{(self.win.winfo_screenheight() - h) // 2}")
+        self.win.grab_set()
+        self.win.focus_force()
+        cancel.focus_set()
         self._tick()
 
     def _tick(self):
         if not self.win.winfo_exists():
             return
-        self.lbl.config(text=f"{self.left:02d}")
+        self.lbl.configure(text=str(self.left))
         if self.left <= 0:
             self.confirm()
             return
@@ -223,15 +133,3 @@ class CountdownDialog:
             self.win.destroy()
             if self.on_cancel:
                 self.on_cancel()
-
-
-def info(parent, title, text):
-    messagebox.showinfo(title, text, parent=parent)
-
-
-def error(parent, title, text):
-    messagebox.showerror(title, text, parent=parent)
-
-
-def confirm(parent, title, text):
-    return messagebox.askyesno(title, text, parent=parent)

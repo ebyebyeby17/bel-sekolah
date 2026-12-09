@@ -26,7 +26,13 @@ def main():
         return
 
     try:
-        BellApp().run()
+        app = BellApp()
+        if "--screenshot" in sys.argv:
+            from app import screenshot
+            i = sys.argv.index("--screenshot")
+            out = sys.argv[i + 1] if len(sys.argv) > i + 1 else "screenshots"
+            screenshot.run(app, out)
+        app.run()
     except Exception:
         logging.critical("Kesalahan fatal:\n%s", traceback.format_exc())
         try:

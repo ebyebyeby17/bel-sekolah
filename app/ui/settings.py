@@ -37,7 +37,7 @@ class SettingsWindow:
         self.win.protocol("WM_DELETE_WINDOW", self.close)
         self.win.bind("<Escape>", lambda e: self.close())
 
-        nb = ttk.Notebook(self.win)
+        nb = self.nb = ttk.Notebook(self.win)
         nb.pack(fill="both", expand=True, padx=8, pady=(8, 0))
         self.tabs = {}
         for key, title, cls in (("schedule", "① Jadwal & Event", ScheduleTab),

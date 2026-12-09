@@ -31,6 +31,17 @@ jobs:
       - name: Buat BelSekolah.exe
         run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name BelSekolah --add-data "assets;assets" main.py
 
+      - name: Tangkapan layar di Windows (cek tampilan)
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          Copy-Item dist\BelSekolah uji -Recurse
+          Start-Process -FilePath uji\BelSekolah.exe -ArgumentList "--screenshot", "$pwd\shots" -Wait
+          Get-ChildItem shots
+          Get-Content uji\data\app.log -Tail 40
+          Compress-Archive -Path shots\* -DestinationPath Tangkapan-Layar.zip
+
       - name: Kemas jadi ZIP
         shell: pwsh
         run: |
@@ -42,11 +53,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: BelSekolah-Windows
-          path: BelSekolah-Windows.zip
+          path: |
+            BelSekolah-Windows.zip
+            Tangkapan-Layar.zip
 
       - name: Terbitkan di Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: Bel Sekolah Otomatis (build ${{ github.run_number }})
-          files: BelSekolah-Windows.zip
+          fail_on_unmatched_files: false
+          files: |
+            BelSekolah-Windows.zip
+            Tangkapan-Layar.zip

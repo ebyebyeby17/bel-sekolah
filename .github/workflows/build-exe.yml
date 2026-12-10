@@ -28,8 +28,25 @@ jobs:
       - name: Tes logika jadwal
         run: python -m unittest discover -s tests -v
 
-      - name: Buat BelSekolah.exe
-        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name BelSekolah --add-data "assets;assets" main.py
+      # --noupx: file tidak dipadatkan UPX (UPX sering memicu antivirus)
+      # --icon & --version-file: ikon logo sekolah + identitas file, agar tidak terlihat seperti .exe anonim
+      - name: Buat versi folder (BelSekolah-Windows.zip)
+        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --noupx --name BelSekolah --icon assets\app.ico --version-file version_info.txt --add-data "assets;assets" main.py
+
+      - name: Buat versi satu file (BelSekolah.exe)
+        run: python -m PyInstaller --noconfirm --windowed --onefile --noupx --name BelSekolah --icon assets\app.ico --version-file version_info.txt --add-data "assets;assets" --distpath dist1 --workpath build1 main.py
+
+      - name: Uji versi satu file di Windows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory uji1 -Force | Out-Null
+          Copy-Item dist1\BelSekolah.exe uji1\
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath "uji1\BelSekolah.exe" -ArgumentList "--smoke" -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "BelSekolah.exe tidak menutup sendiri" }
+          "Selesai dalam $($sw.Elapsed.TotalSeconds) detik, exit $($p.ExitCode)"
+          if (-not (Test-Path uji1\data\belsekolah.db)) { throw "Folder data tidak dibuat di samping .exe" }
+          Get-Content uji1\data\app.log -Tail 5
 
       - name: Tangkapan layar di Windows (cek tampilan)
         shell: pwsh
@@ -53,12 +70,18 @@ jobs:
           Copy-Item README.md dist\BelSekolah\
           Copy-Item docs dist\BelSekolah\docs -Recurse
           Compress-Archive -Path dist\BelSekolah -DestinationPath BelSekolah-Windows.zip
+          Copy-Item dist1\BelSekolah.exe BelSekolah.exe
+          Copy-Item docs\ANTIVIRUS.md dist\BelSekolah\docs\ -ErrorAction SilentlyContinue
+          Get-FileHash BelSekolah.exe, BelSekolah-Windows.zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Out-File SHA256SUMS.txt -Encoding ascii
+          Get-Content SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v4
         with:
           name: BelSekolah-Windows
           path: |
+            BelSekolah.exe
             BelSekolah-Windows.zip
+            SHA256SUMS.txt
             Tangkapan-Layar.zip
 
       - name: Terbitkan di Releases
@@ -68,5 +91,7 @@ jobs:
           name: Bel Sekolah Otomatis (build ${{ github.run_number }})
           fail_on_unmatched_files: false
           files: |
+            BelSekolah.exe
             BelSekolah-Windows.zip
+            SHA256SUMS.txt
             Tangkapan-Layar.zip

@@ -27,6 +27,8 @@ def main():
 
     try:
         app = BellApp()
+        if "--smoke" in sys.argv:  # uji cepat: buka aplikasi 8 detik lalu tutup
+            app.root.after(8000, lambda: app.quit_app(confirmed=True))
         if "--screenshot" in sys.argv:
             from app import screenshot
             i = sys.argv.index("--screenshot")
@@ -35,6 +37,8 @@ def main():
         app.run()
     except Exception:
         logging.critical("Kesalahan fatal:\n%s", traceback.format_exc())
+        if "--smoke" in sys.argv:  # uji cepat: buka aplikasi 8 detik lalu tutup
+            app.root.after(8000, lambda: app.quit_app(confirmed=True))
         if "--screenshot" in sys.argv:
             raise
         try:

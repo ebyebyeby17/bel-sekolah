@@ -1,0 +1,18 @@
+# Informasi versi yang tertanam di BelSekolah.exe (klik kanan > Properties > Details).
+# File .exe dengan identitas lengkap lebih jarang dicurigai antivirus dibanding .exe tanpa identitas.
+VSVersionInfo(
+  ffi=FixedFileInfo(filevers=(1, 2, 0, 0), prodvers=(1, 2, 0, 0), mask=0x3f, flags=0x0, OS=0x40004,
+                    fileType=0x1, subtype=0x0, date=(0, 0)),
+  kids=[
+    StringFileInfo([StringTable('040904B0', [
+      StringStruct('CompanyName', 'Bel Sekolah Otomatis'),
+      StringStruct('FileDescription', 'Bel Sekolah Otomatis'),
+      StringStruct('FileVersion', '1.2.0'),
+      StringStruct('InternalName', 'BelSekolah'),
+      StringStruct('LegalCopyright', 'Kode sumber: github.com/ebyebyeby17/bel-sekolah'),
+      StringStruct('OriginalFilename', 'BelSekolah.exe'),
+      StringStruct('ProductName', 'Bel Sekolah Otomatis'),
+      StringStruct('ProductVersion', '1.2.0')])]),
+    VarFileInfo([VarStruct('Translation', [1033, 1200])])
+  ]
+)

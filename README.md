@@ -7,10 +7,15 @@ dan menyimpan semua data di komputer sendiri (tetap jalan tanpa internet).
 
 ## A. Cara memakai (untuk pengguna awam)
 
-### Cara 1: Pakai file .exe (disarankan untuk komputer sekolah)
+### Cara 0: Unduh langsung (paling mudah)
+Buka halaman Releases di GitHub, unduh **BelSekolah.exe** (satu file), taruh di folder sendiri
+(misalnya `C:\BelSekolah\BelSekolah.exe`), lalu klik dua kali. Folder `data` (jadwal, suara, logo)
+otomatis dibuat di sampingnya. Jika diblokir antivirus, baca `docs/ANTIVIRUS.md`.
+
+### Cara 1: Buat sendiri file .exe
 1. Di komputer mana saja yang punya Python (lihat Cara 2 langkah 1), klik dua kali **`build_exe.bat`**.
    Tunggu sampai muncul tulisan *Selesai*.
-2. Salin seluruh folder **`dist\BelSekolah`** ke komputer bel, misalnya ke `C:\BelSekolah`.
+2. Hasilnya **`dist\BelSekolah.exe`**. Taruh di folder sendiri, misalnya `C:\BelSekolah`.
    *(Jangan taruh di `C:\Program Files`, supaya data bisa disimpan di folder yang sama.)*
 3. Klik dua kali **`BelSekolah.exe`**. Selesai, komputer bel **tidak perlu** Python.
 

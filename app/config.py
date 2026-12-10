@@ -4,7 +4,7 @@ import sys
 
 APP_NAME = "Bel Sekolah Otomatis"
 APP_ID = "BelSekolahOtomatis"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 IS_WINDOWS = sys.platform.startswith("win")
 
 

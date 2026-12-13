@@ -817,8 +817,10 @@ def section(parent, title, note=None, bg=None):
     return f
 
 
-def wrap_label(parent, text, bg, fg, px=15, role="regular"):
-    lbl = tk.Label(parent, text=text, bg=bg, fg=fg, font=F(role, px), justify="left", anchor="w")
+def wrap_label(parent, text, bg, fg, px=15, role="regular", wrap=None):
+    """Label yang membungkus teks mengikuti lebarnya. wrap = lebar awal (agar tinggi dialog benar sejak awal)."""
+    lbl = tk.Label(parent, text=text, bg=bg, fg=fg, font=F(role, px), justify="left", anchor="w",
+                   wraplength=wrap or 0)
     lbl.bind("<Configure>", lambda e: lbl.configure(wraplength=max(120, e.width - 4)))
     return lbl
 
@@ -956,7 +958,7 @@ class Scroll(tk.Frame):
 
 
 # ---------------------------------------------------------------- dialog
-class Sheet(tk.Toplevel):
+class Sheet(tk.Toplevel):  # noqa: D101
     """Dialog modal bergaya lembar: judul, isi bergulir, tombol di bawah."""
 
     def __init__(self, parent, title, width=620):
@@ -1004,8 +1006,8 @@ class Sheet(tk.Toplevel):
 
 
 def _message(parent, title, text, ok_text, cancel_text, danger=False):
-    s = Sheet(parent, title, width=520)
-    wrap_label(s.body, text, P["bg"], P["ink"], px=16).pack(fill="x", pady=(0, 8))
+    s = Sheet(parent, title, width=560)
+    wrap_label(s.body, text, P["bg"], P["ink"], px=16, wrap=480).pack(fill="x", pady=(0, 8))
 
     def ok():
         s.result = True

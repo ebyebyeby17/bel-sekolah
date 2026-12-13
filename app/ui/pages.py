@@ -243,7 +243,7 @@ def xl_import(sw, path=None):
 def show_import_errors(sw, errors):
     s = kit.Sheet(sw.win, "Ada isian yang perlu dibetulkan", width=700)
     kit.wrap_label(s.body, "Belum ada yang diubah. Betulkan baris berikut di Excel, simpan, lalu impor lagi.",
-                   P["bg"], P["ink"], px=16).pack(fill="x", pady=(0, 10))
+                   P["bg"], P["ink"], px=16, wrap=620).pack(fill="x", pady=(0, 10))
     card = kit.Card(s.body, bg=P["bg"])
     card.pack(fill="x")
     shown = errors[:40]
@@ -252,7 +252,7 @@ def show_import_errors(sw, errors):
         f = tk.Frame(card.body, bg=P["surface"], padx=16, pady=8)
         f.pack(fill="x")
         _icon_label(f, "warn", P["alert_text"])
-        kit.wrap_label(f, e, P["surface"], P["ink"], px=14).pack(side="left", fill="x", expand=True)
+        kit.wrap_label(f, e, P["surface"], P["ink"], px=14, wrap=560).pack(side="left", fill="x", expand=True)
     if len(errors) > len(shown):
         tk.Label(s.body, text=f"dan {len(errors) - len(shown)} kesalahan lain.", bg=P["bg"], fg=P["muted"],
                  font=kit.F("regular", 14)).pack(anchor="w", pady=(8, 0))

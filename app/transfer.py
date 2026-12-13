@@ -437,13 +437,14 @@ def read_xlsx(db, path):
                 sheet_names[_s(d.get("Nama suara")).lower()] = _s(d.get("Nama file"))
 
     def resolve_audio(name):
-        """('ada', audio) / ('folder', path) / None"""
+        """('ada', audio, nama) jika suara sudah ada di komputer ini, ('folder', path, nama) jika diambil
+        dari folder suara di samping file Excel, atau None."""
         key = name.lower()
+        if key in audio_names:
+            return ("ada", audio_names[key], name)
         fn = sheet_names.get(key, "")
         if fn and fn.lower() in folder_files:
             return ("folder", folder_files[fn.lower()], name)
-        if key in audio_names:
-            return ("ada", audio_names[key], name)
         if key in folder_files:
             return ("folder", folder_files[key], name)
         return None

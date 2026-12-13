@@ -23,7 +23,7 @@ jobs:
           architecture: x86
 
       - name: Pasang alat build
-        run: python -m pip install pyinstaller==5.13.2 pillow==10.4.0
+        run: python -m pip install pyinstaller==5.13.2 pillow==10.4.0 openpyxl==3.1.5
 
       - name: Tes logika jadwal
         run: python -m unittest discover -s tests -v

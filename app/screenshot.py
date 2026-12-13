@@ -21,7 +21,7 @@ def find(widget, cls):
 def run(app, out_dir):
     from PIL import ImageGrab
 
-    from .ui import forms, kit
+    from .ui import forms, kit, pages
     from .ui.widgets import ask_pin
 
     os.makedirs(out_dir, exist_ok=True)
@@ -181,6 +181,31 @@ def run(app, out_dir):
         dfs[0].set("2026-12-14")
         dfs[1].set("2026-12-16")
 
+    xl_good, xl_bad = [None], [None]
+
+    def prepare_excel():
+        from openpyxl import load_workbook
+        from . import transfer
+        good = os.path.join(out_dir, "uji_jadwal.xlsx")
+        st = transfer.export_xlsx(app.db, good)
+        check("ekspor Excel membuat file + folder suara",
+              os.path.exists(good) and os.path.isdir(transfer.suara_dir(good)) and st["bel"] > 0)
+        wb = load_workbook(good)
+        ws = wb["Bel"]
+        r = st["bel"] + 2
+        for c, v in enumerate(["Jadwal Reguler", "14:15", "Bel Uji Excel", "Sen-Jum", "Bel Sekolah", "1 kali",
+                               None, None, 100, "Ya"], start=1):
+            ws.cell(r, c, v)
+        wb.save(good)
+        xl_good[0] = good
+        bad = os.path.join(out_dir, "uji_salah.xlsx")
+        wb = load_workbook(good)
+        ws = wb["Bel"]
+        for c, v in enumerate(["Jadwal Reguler", "7 pagi", "Istirahat", "Libur", "Suara Hilang", "1 kali"], start=1):
+            ws.cell(r + 1, c, v)
+        wb.save(bad)
+        xl_bad[0] = bad
+
     def toggle_setting():
         sw().show("system")
         before = app.db.get("volume_restore")
@@ -213,6 +238,17 @@ def run(app, out_dir):
                                 for p in app.db.list_profiles()))),
         (500, blocking(lambda: forms.power_dialog(sw().win, app.db), [(1000, lambda: click("Simpan"))])),
         (300, lambda: check("tambah jadwal Auto-OFF", len(app.db.list_power_tasks()) == 1)),
+        (300, lambda: sw().show("schedule")),
+        (300, prepare_excel),
+        (500, blocking(lambda: pages.xl_import(sw(), xl_bad[0]), [
+            (1500, lambda: grab("impor_excel_ada_kesalahan", dialog()))])),
+        (500, blocking(lambda: pages.xl_import(sw(), xl_good[0]), [
+            (1500, lambda: grab("impor_excel_konfirmasi", dialog())), (300, lambda: click("Ganti jadwal"))])),
+        (500, lambda: check("impor Excel menambah bel dari file",
+                            any(b["name"] == "Bel Uji Excel" and b["time"] == "14:15" for b in app.db.list_bells()))),
+        (300, lambda: check("impor Excel membuat cadangan jadwal lama",
+                            os.path.isdir(os.path.join(__import__("app.config", fromlist=["x"]).DATA_DIR, "cadangan")))),
+        (1000, lambda: grab("pengaturan_setelah_impor_excel", sw().win)),
         (500, toggle_setting),
         (500, rename_school),
         (300, lambda: sw().close()),

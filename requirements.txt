@@ -1,4 +1,5 @@
 # Wajib (sudah ikut di dalam BelSekolah.exe):
 pillow
+openpyxl
 # Untuk membuat .exe (dipakai build_exe.bat / GitHub Actions):
 pyinstaller

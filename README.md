@@ -34,6 +34,14 @@ otomatis dibuat di sampingnya. Jika diblokir antivirus, baca `docs/ANTIVIRUS.md`
 5. Tab **④ Sistem & Keamanan** → centang *Jalankan otomatis saat login Windows*, atur **PIN** → *Simpan*.
 6. Tab **③ Auto ON/OFF** → atur jam mati/sleep otomatis dan jadwal bangun (baca penjelasan di layar).
 
+### Memindahkan jadwal ke komputer lain (Excel)
+1. Di komputer 1: Pengaturan > Jadwal & Event > **Ekspor ke Excel**. Terbentuk file Excel dan folder
+   "... - suara" di sampingnya.
+2. Ubah isinya di Excel bila perlu (ada lembar Petunjuk dan pilihan dropdown).
+3. Salin file Excel **dan** folder suaranya ke komputer 2.
+4. Di komputer 2: Pengaturan > Jadwal & Event > **Impor dari Excel**. Jika ada isian salah, aplikasi
+   menunjukkan nomor barisnya dan tidak mengubah apa pun. Jadwal lama dicadangkan di `data\cadangan`.
+
 ### Lupa PIN
 Klik dua kali **`reset_pin.bat`** di folder aplikasi. PIN terhapus, jadwal tetap aman.
 
@@ -118,7 +126,8 @@ BelSekolah/
 ├─ assets/logo_default.png Logo bawaan SMP Negeri 8 Jakarta
 ├─ tools/preview.py        Membuat gambar pratinjau layar jam tanpa Windows
 ├─ data/                   DIBUAT OTOMATIS: database, audio, logo, log
-├─ tests/test_scheduler.py Tes otomatis logika jadwal
+├─ app/transfer.py        Ekspor & impor jadwal lewat Excel
+├─ tests/                  Tes otomatis: jadwal, kontras warna, ekspor-impor Excel
 ├─ docs/AUTO-ON.md         Panduan menyalakan PC otomatis
 └─ *.bat                   jalankan, debug, build exe, reset PIN, tes
 ```

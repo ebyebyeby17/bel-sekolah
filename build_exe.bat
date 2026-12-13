@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 echo [1/2] Memasang PyInstaller dan Pillow (butuh internet sekali saja)...
-python -m pip install --upgrade pyinstaller pillow
+python -m pip install --upgrade pyinstaller pillow openpyxl
 echo [2/2] Membuat BelSekolah.exe (satu file)...
 python -m PyInstaller --noconfirm --clean --windowed --onefile --noupx --name BelSekolah --icon assets\app.ico --version-file version_info.txt --add-data "assets;assets" main.py
 if errorlevel 1 goto gagal

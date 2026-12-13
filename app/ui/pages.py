@@ -90,6 +90,15 @@ def page_schedule(sw, body):
              control=lambda p: kit.Button(p, "Pratinjau per tanggal", icon="calendar",
                                           command=lambda: forms.preview_dialog(sw.win, app)))
 
+    def xl_buttons(p):
+        f = tk.Frame(p, bg=P["surface"])
+        kit.Button(f, "Ekspor ke Excel", icon="download", command=lambda: xl_export(sw)).pack(side="left")
+        kit.Button(f, "Impor dari Excel", icon="folder", command=lambda: xl_import(sw)).pack(side="left", padx=(6, 0))
+        return f
+    rows.row("Pindahkan jadwal lewat Excel", "Ekspor menghasilkan file Excel yang bisa diubah, lalu diimpor di "
+                                             "komputer ini atau komputer lain. Jadwal lama dicadangkan otomatis.",
+             control=xl_buttons, stack=True)
+
     # profil
     def add(kind):
         pid = forms.profile_dialog(sw.win, db, kind)
@@ -183,6 +192,85 @@ def page_schedule(sw, body):
         f.pack(fill="x")
         _icon_label(f, "warn", P["alert_text"])
         kit.wrap_label(f, w, P["surface"], P["ink"], px=15).pack(side="left", fill="x", expand=True)
+
+
+def xl_export(sw):
+    from .. import transfer
+    name = sw.app.db.get("school_name") or "Sekolah"
+    safe = "".join(c for c in name if c.isalnum() or c in " -_").strip() or "Sekolah"
+    path = filedialog.asksaveasfilename(parent=sw.win, title="Simpan jadwal ke Excel", defaultextension=".xlsx",
+                                        initialfile=f"Jadwal Bel {safe}.xlsx", filetypes=[("Excel", "*.xlsx")])
+    if not path:
+        return
+    try:
+        st = transfer.export_xlsx(sw.app.db, path)
+    except PermissionError:
+        kit.alert(sw.win, "Tidak bisa menyimpan", "File sedang dibuka di Excel. Tutup dulu file itu, lalu coba lagi.")
+        return
+    except Exception as e:  # noqa: BLE001
+        kit.alert(sw.win, "Gagal ekspor", str(e))
+        return
+    folder = os.path.dirname(path)
+    msg = (f"Berisi {st['profil']} profil, {st['bel']} bel, dan {st['auto_off']} jadwal Auto-OFF.\n\n"
+           f"File suara ({st['suara']}) disalin ke folder \"{os.path.basename(transfer.suara_dir(path))}\" di "
+           f"sampingnya. Untuk dipakai di komputer lain, salin file Excel DAN folder suara itu.")
+    if kit.confirm(sw.win, "Jadwal diekspor", msg, "Buka folder") and config.IS_WINDOWS:
+        os.startfile(folder)
+
+
+def xl_import(sw, path=None):
+    from .. import transfer
+    path = path or filedialog.askopenfilename(parent=sw.win, title="Pilih file Excel jadwal",
+                                              filetypes=[("Excel", "*.xlsx")])
+    if not path:
+        return
+    plan, errors = transfer.read_xlsx(sw.app.db, path)
+    if errors:
+        show_import_errors(sw, errors)
+        return
+    if confirm_import(sw, plan):
+        try:
+            backup = transfer.apply_plan(sw.app.db, plan)
+        except Exception as e:  # noqa: BLE001
+            kit.alert(sw.win, "Gagal impor", f"Jadwal tidak diubah. {e}")
+            return
+        sw.sched_sel = None
+        sw.refresh()
+        kit.toast(sw.main, "Jadwal diimpor")
+        return backup
+
+
+def show_import_errors(sw, errors):
+    s = kit.Sheet(sw.win, "Ada isian yang perlu dibetulkan", width=700)
+    kit.wrap_label(s.body, "Belum ada yang diubah. Betulkan baris berikut di Excel, simpan, lalu impor lagi.",
+                   P["bg"], P["ink"], px=16).pack(fill="x", pady=(0, 10))
+    card = kit.Card(s.body, bg=P["bg"])
+    card.pack(fill="x")
+    shown = errors[:40]
+    for i, e in enumerate(shown):
+        sep(card.body, i == 0)
+        f = tk.Frame(card.body, bg=P["surface"], padx=16, pady=8)
+        f.pack(fill="x")
+        _icon_label(f, "warn", P["alert_text"])
+        kit.wrap_label(f, e, P["surface"], P["ink"], px=14).pack(side="left", fill="x", expand=True)
+    if len(errors) > len(shown):
+        tk.Label(s.body, text=f"dan {len(errors) - len(shown)} kesalahan lain.", bg=P["bg"], fg=P["muted"],
+                 font=kit.F("regular", 14)).pack(anchor="w", pady=(8, 0))
+    s.buttons(cancel_text="Tutup")
+    s.run()
+
+
+def confirm_import(sw, plan):
+    regs = sum(1 for p in plan["profiles"] if p["kind"] == "regular")
+    evs = len(plan["profiles"]) - regs
+    lines = [f"{regs} jadwal reguler dan {evs} event khusus", f"{len(plan['bells'])} bel",
+             f"{len(plan['tasks'])} jadwal Auto-OFF"]
+    if plan["new_sounds"]:
+        lines.append("Suara baru: " + ", ".join(plan["new_sounds"]))
+    text = ("Isi file:\n  " + "\n  ".join(lines) + "\n\nSemua jadwal, event, dan Auto-OFF yang ada sekarang "
+            "akan diganti. Jadwal sekarang dicadangkan dulu ke folder data\\cadangan. Riwayat, PIN, dan tampilan "
+            "tidak berubah.")
+    return kit.confirm(sw.win, "Ganti jadwal dengan isi file ini?", text, "Ganti jadwal")
 
 
 def _icon_label(parent, icon, color):
